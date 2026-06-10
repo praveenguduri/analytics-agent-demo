@@ -1,0 +1,5 @@
+fields:
+  - field: employees.address
+    classification: restricted
+  - field: employees.home_phone
+    classification: restricted

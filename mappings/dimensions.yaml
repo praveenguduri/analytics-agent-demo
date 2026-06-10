@@ -1,0 +1,55 @@
+dimensions:
+  - iri: https://example.com/northwind/Category
+    field: categories.category_name
+    grain: category
+    source_schema: public
+    required_tables:
+      - categories
+      - products
+    joins:
+      - products_to_categories
+  - iri: https://example.com/northwind/Customer
+    field: customers.company_name
+    grain: customer
+    source_schema: public
+    required_tables:
+      - customers
+  - iri: https://example.com/northwind/CustomerCountry
+    field: customers.country
+    grain: customer_country
+    source_schema: public
+    required_tables:
+      - customers
+  - iri: https://example.com/northwind/Product
+    field: products.product_name
+    grain: product
+    source_schema: public
+    required_tables:
+      - products
+    joins:
+      - order_details_to_products
+  - iri: https://example.com/northwind/Supplier
+    field: suppliers.company_name
+    grain: supplier
+    source_schema: public
+    required_tables:
+      - suppliers
+      - products
+    joins:
+      - products_to_suppliers
+  - iri: https://example.com/northwind/Employee
+    field: employees.last_name
+    grain: employee
+    source_schema: public
+    required_tables:
+      - employees
+    joins:
+      - orders_to_employees
+  - iri: https://example.com/northwind/Shipper
+    field: shippers.company_name
+    grain: shipper
+    source_schema: public
+    required_tables:
+      - shippers
+    joins:
+      - orders_to_shippers

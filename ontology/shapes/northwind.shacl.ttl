@@ -1,0 +1,60 @@
+@prefix nw: <https://example.com/northwind/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+nw:GovernedObjectShape
+    a sh:NodeShape ;
+    sh:targetClass nw:AnalyticalConcept, nw:Metric, nw:Entity, nw:Dimension, nw:Rule, nw:Policy, nw:TimePolicy ;
+    sh:property [
+        sh:path skos:prefLabel ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:or (
+            [ sh:datatype xsd:string ]
+            [ sh:datatype rdf:langString ]
+        )
+    ] ;
+    sh:property [
+        sh:path nw:owner ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class nw:Owner
+    ] ;
+    sh:property [
+        sh:path nw:version ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    ] ;
+    sh:property [
+        sh:path nw:status ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:in ("active" "deprecated")
+    ] .
+
+nw:MetricShape
+    a sh:NodeShape ;
+    sh:targetClass nw:Metric ;
+    sh:property [
+        sh:path nw:measuredAt ;
+        sh:minCount 1 ;
+        sh:class nw:Entity
+    ] ;
+    sh:property [
+        sh:path nw:usesRule ;
+        sh:minCount 1 ;
+        sh:class nw:Rule
+    ] .
+
+nw:AnalyticalConceptShape
+    a sh:NodeShape ;
+    sh:targetClass nw:AnalyticalConcept ;
+    sh:property [
+        sh:path nw:usesMetric ;
+        sh:minCount 1 ;
+        sh:class nw:Metric
+    ] .

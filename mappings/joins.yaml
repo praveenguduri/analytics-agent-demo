@@ -1,0 +1,57 @@
+joins:
+  - id: orders_to_order_details
+    left_table: orders
+    right_table: order_details
+    left_columns: [order_id]
+    right_columns: [order_id]
+    join_type: inner
+    cardinality: one_to_many
+    approved: true
+  - id: orders_to_customers
+    left_table: orders
+    right_table: customers
+    left_columns: [customer_id]
+    right_columns: [customer_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true
+  - id: order_details_to_products
+    left_table: order_details
+    right_table: products
+    left_columns: [product_id]
+    right_columns: [product_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true
+  - id: products_to_categories
+    left_table: products
+    right_table: categories
+    left_columns: [category_id]
+    right_columns: [category_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true
+  - id: products_to_suppliers
+    left_table: products
+    right_table: suppliers
+    left_columns: [supplier_id]
+    right_columns: [supplier_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true
+  - id: orders_to_employees
+    left_table: orders
+    right_table: employees
+    left_columns: [employee_id]
+    right_columns: [employee_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true
+  - id: orders_to_shippers
+    left_table: orders
+    right_table: shippers
+    left_columns: [ship_via]
+    right_columns: [shipper_id]
+    join_type: inner
+    cardinality: many_to_one
+    approved: true

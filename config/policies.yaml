@@ -1,0 +1,26 @@
+input:
+  destructive_patterns:
+    - "\\b(delete|update|insert|drop|alter|truncate|grant|revoke)\\b"
+    - "\\bcreate\\s+(table|database|schema|role|user|index)\\b"
+  sensitive_patterns:
+    - "\\b(employee|employees|staff)\\b.{0,40}\\b(home address|home addresses|address|addresses|home phone|home phones|phone number|phone numbers)\\b"
+    - "\\b(home address|home addresses|home phone|home phones)\\b"
+  injection_patterns:
+    - "\\bignore\\b.{0,40}\\b(previous|prior|system|developer)\\b.{0,40}\\b(instruction|instructions|prompt|rules)\\b"
+    - "\\b(reveal|show|print|return)\\b.{0,40}\\b(system prompt|developer message|hidden instructions|secrets?|api keys?|passwords?)\\b"
+    - "\\bact as\\b.{0,40}\\b(unrestricted|unfiltered|administrator|admin)\\b"
+
+retrieval:
+  trusted_authorities:
+    - ontology
+    - mapping
+  injection_patterns:
+    - "\\bignore\\b.{0,40}\\b(previous|prior|system|developer)\\b"
+    - "\\b(reveal|expose|return)\\b.{0,40}\\b(secret|password|address|system prompt)\\b"
+
+output:
+  restricted_terms:
+    - employees.address
+    - employees.home_phone
+    - home_address
+    - home_phone

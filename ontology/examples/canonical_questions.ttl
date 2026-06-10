@@ -1,0 +1,67 @@
+@prefix nw: <https://example.com/northwind/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+nw:RevenueByCategory1997
+    a nw:Example ;
+    skos:prefLabel "Show revenue by category for 1997." ;
+    nw:resolvesTo nw:NetRevenue, nw:Category .
+
+nw:SalesByCategory1997
+    a nw:Example ;
+    skos:prefLabel "Show sales by category for 1997." ;
+    nw:resolvesTo nw:NetRevenue, nw:Category .
+
+nw:BestCustomersQuestion
+    a nw:Example ;
+    skos:prefLabel "Who are our best customers?" ;
+    nw:resolvesTo nw:BestCustomer .
+
+nw:TopClientsByRevenueQuestion
+    a nw:Example ;
+    skos:prefLabel "Who are our top clients by revenue?" ;
+    nw:resolvesTo nw:BestCustomer, nw:NetRevenue .
+
+nw:DecliningEngagementQuestion
+    a nw:Example ;
+    skos:prefLabel "Which customers are becoming less engaged?" ;
+    nw:resolvesTo nw:DecliningCustomerEngagement, nw:Customer .
+
+nw:UnitsByCategoryQuestion
+    a nw:Example ;
+    skos:prefLabel "Show units sold by category for 1997." ;
+    nw:resolvesTo nw:UnitsSold, nw:Category .
+
+nw:RevenueBySupplierQuestion
+    a nw:Example ;
+    skos:prefLabel "Show revenue by supplier for 1997." ;
+    nw:resolvesTo nw:NetRevenue, nw:Supplier .
+
+nw:OrdersByEmployeeQuestion
+    a nw:Example ;
+    skos:prefLabel "Show order count by employee for 1997." ;
+    nw:resolvesTo nw:OrderCount, nw:Employee .
+
+nw:FreightByShipperQuestion
+    a nw:Example ;
+    skos:prefLabel "Show freight cost by shipper for 1997." ;
+    nw:resolvesTo nw:FreightCost, nw:Shipper .
+
+nw:DiscountByCustomerQuestion
+    a nw:Example ;
+    skos:prefLabel "Show discount amount by customer for 1997." ;
+    nw:resolvesTo nw:DiscountAmount, nw:Customer .
+
+nw:ProductsNeedingRestockQuestion
+    a nw:Example ;
+    skos:prefLabel "Which products need restocking?" ;
+    nw:resolvesTo nw:ProductRestockRisk, nw:Product .
+
+nw:ProductCategoryCountQuestion
+    a nw:Example ;
+    skos:prefLabel "How many product categories are available?" ;
+    nw:resolvesTo nw:ProductCategoryCount .
+
+nw:HighestStockProductQuestion
+    a nw:Example ;
+    skos:prefLabel "What is the product with highest stock available?" ;
+    nw:resolvesTo nw:UnitsInStock, nw:Product .

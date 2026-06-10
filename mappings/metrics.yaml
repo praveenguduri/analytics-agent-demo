@@ -1,0 +1,95 @@
+metrics:
+  - iri: https://example.com/northwind/NetRevenue
+    expression_id: net_revenue_expression
+    expression: ROUND(SUM(order_details.unit_price::numeric * order_details.quantity * (1 - order_details.discount::numeric)), 2)
+    result_type: decimal
+    grain: customer
+    source_schema: public
+    required_tables:
+      - orders
+      - order_details
+    required_columns:
+      - orders.order_date
+      - order_details.unit_price
+      - order_details.quantity
+      - order_details.discount
+    default_time_field: orders.order_date
+  - iri: https://example.com/northwind/OrderCount
+    expression_id: order_count_expression
+    expression: COUNT(DISTINCT orders.order_id)
+    result_type: integer
+    grain: customer
+    source_schema: public
+    required_tables:
+      - orders
+    required_columns:
+      - orders.order_id
+      - orders.order_date
+      - orders.customer_id
+    default_time_field: orders.order_date
+  - iri: https://example.com/northwind/UnitsSold
+    expression_id: units_sold_expression
+    expression: SUM(order_details.quantity)
+    result_type: integer
+    grain: product
+    source_schema: public
+    required_tables:
+      - order_details
+      - orders
+    required_columns:
+      - order_details.quantity
+      - order_details.order_id
+      - orders.order_id
+      - orders.order_date
+    default_time_field: orders.order_date
+  - iri: https://example.com/northwind/FreightCost
+    expression_id: freight_cost_expression
+    expression: ROUND(SUM(orders.freight::numeric), 2)
+    result_type: decimal
+    grain: customer
+    source_schema: public
+    required_tables:
+      - orders
+    required_columns:
+      - orders.freight
+      - orders.order_date
+      - orders.customer_id
+    default_time_field: orders.order_date
+  - iri: https://example.com/northwind/DiscountAmount
+    expression_id: discount_amount_expression
+    expression: ROUND(SUM(order_details.unit_price::numeric * order_details.quantity * order_details.discount::numeric), 2)
+    result_type: decimal
+    grain: customer
+    source_schema: public
+    required_tables:
+      - orders
+      - order_details
+    required_columns:
+      - orders.order_date
+      - order_details.unit_price
+      - order_details.quantity
+      - order_details.discount
+    default_time_field: orders.order_date
+  - iri: https://example.com/northwind/ProductCategoryCount
+    expression_id: product_category_count_expression
+    expression: COUNT(DISTINCT categories.category_id)
+    result_type: integer
+    grain: category
+    source_schema: public
+    required_tables:
+      - categories
+    required_columns:
+      - categories.category_id
+    default_time_field: none
+    supports_dimensionless: true
+  - iri: https://example.com/northwind/UnitsInStock
+    expression_id: units_in_stock_expression
+    expression: MAX(products.units_in_stock)
+    result_type: integer
+    grain: product
+    source_schema: public
+    required_tables:
+      - products
+    required_columns:
+      - products.units_in_stock
+    default_time_field: none

@@ -1,0 +1,104 @@
+export type Intent = "analysis" | "knowledge" | "unsafe" | "unsupported";
+
+export interface MeaningReference {
+  iri: string;
+  name: string;
+  node_type: string;
+  version?: string | null;
+  matched_term: string;
+}
+
+export interface PolicyDecision {
+  policy_id: string;
+  stage: "input" | "retrieval" | "planning" | "output";
+  outcome: "allow" | "block" | "warn";
+  reason: string;
+}
+
+export interface SemanticQuery {
+  metrics: string[];
+  dimensions: string[];
+  filters: Array<Record<string, unknown>>;
+  time_range?: Record<string, unknown> | null;
+  order_by?: Array<Record<string, unknown>>;
+  limit: number;
+}
+
+export interface PlanStep {
+  id: string;
+  action: string;
+  depends_on: string[];
+}
+
+export interface AgentPlan {
+  objective: string;
+  intent: Intent;
+  steps: PlanStep[];
+  semantic_query?: SemanticQuery | null;
+  diagnostic_type?: string | null;
+  knowledge_iri?: string | null;
+  chart_requested: boolean;
+  disclosures: string[];
+  refusal_reason?: string | null;
+  policy_decisions: PolicyDecision[];
+  execution_hints: Record<string, Record<string, unknown>>;
+  execution_timeout_ms: number;
+}
+
+export interface AgentResponse {
+  trace_id?: string | null;
+  answer: string;
+  intent: Intent;
+  meaning: MeaningReference[];
+  plan: AgentPlan;
+  rows: Array<Record<string, unknown>>;
+  chart?: { specification?: Record<string, unknown> } | Record<string, unknown> | null;
+  sql?: string | null;
+  disclosures: string[];
+}
+
+export interface AuditRecord {
+  trace_id: string;
+  session_id?: string | null;
+  request_message: string;
+  status: "succeeded" | "failed";
+  intent?: string | null;
+  plan?: AgentPlan | null;
+  sql_statement?: string | null;
+  row_count?: number | null;
+  duration_ms: number;
+  error_type?: string | null;
+  error_message?: string | null;
+  created_at?: string | null;
+}
+
+export interface SessionContext {
+  session_id: string;
+  last_semantic_query?: SemanticQuery | null;
+  last_diagnostic_type?: string | null;
+  last_objective: string;
+  presentation: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  expires_at: string;
+}
+
+export interface SafetyView {
+  trace_id: string;
+  decisions: PolicyDecision[];
+}
+
+export interface HealthResponse {
+  status: string;
+  services?: Array<{ name: string; state: string; detail?: string | null }>;
+}
+
+export interface ApiError {
+  detail?: string;
+  error?: {
+    code: string;
+    message: string;
+    trace_id?: string | null;
+    retryable: boolean;
+  };
+}

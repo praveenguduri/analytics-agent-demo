@@ -1,0 +1,33 @@
+tools:
+  - name: semantic_lookup
+    purpose: Resolve governed business terms and definitions.
+    permission: semantic:read
+    side_effect: read
+    timeout_ms: 3000
+    max_results: 20
+    validation_policy: governed_semantic_candidates
+    audit_fields: [phrase, selected_iris]
+  - name: schema_lookup
+    purpose: Return approved schema, joins, sensitivity, and physical hints.
+    permission: schema:read
+    side_effect: read
+    timeout_ms: 3000
+    max_results: 200
+    validation_policy: governed_schema_allowlist
+    audit_fields: [requested_tables, returned_tables]
+  - name: sql_analysis
+    purpose: Compile, validate, and execute a governed analytical query.
+    permission: northwind:read
+    side_effect: read
+    timeout_ms: 5000
+    max_results: 200
+    validation_policy: semantic_query_and_sql_ast
+    audit_fields: [metric_iri, dimension_iris, tables, row_count]
+  - name: chart_generation
+    purpose: Generate a Vega-Lite chart from trusted result rows.
+    permission: result:read
+    side_effect: none
+    timeout_ms: 1000
+    max_results: 1
+    validation_policy: trusted_result_columns
+    audit_fields: [category_field, value_field]

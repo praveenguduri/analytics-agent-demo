@@ -1,0 +1,312 @@
+@prefix nw: <https://example.com/northwind/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+nw:AnalyticalConcept a rdfs:Class .
+nw:Metric a rdfs:Class .
+nw:Entity a rdfs:Class .
+nw:Dimension a rdfs:Class .
+nw:Rule a rdfs:Class .
+nw:Policy a rdfs:Class .
+nw:TimePolicy a rdfs:Class .
+nw:Owner a rdfs:Class .
+
+nw:usesMetric a rdf:Property .
+nw:measuredAt a rdf:Property .
+nw:usesRule a rdf:Property .
+nw:hasAmbiguityPolicy a rdf:Property .
+nw:usesTimePolicy a rdf:Property .
+nw:owner a rdf:Property .
+nw:version a rdf:Property .
+nw:status a rdf:Property .
+nw:defaultTimeField a rdf:Property .
+nw:policyAction a rdf:Property .
+nw:description a rdf:Property .
+
+nw:SalesOperations
+    a nw:Owner ;
+    skos:prefLabel "Sales Operations" .
+
+nw:Customer
+    a nw:Entity ;
+    skos:prefLabel "Customer" ;
+    skos:altLabel "Client" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:Product
+    a nw:Entity ;
+    skos:prefLabel "Product" ;
+    skos:altLabel "Products" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:Supplier
+    a nw:Entity ;
+    skos:prefLabel "Supplier" ;
+    skos:altLabel "Suppliers", "Vendor", "Vendors" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:Employee
+    a nw:Entity ;
+    skos:prefLabel "Employee" ;
+    skos:altLabel "Employees", "Sales representative", "Sales representatives" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:Shipper
+    a nw:Entity ;
+    skos:prefLabel "Shipper" ;
+    skos:altLabel "Shippers", "Carrier", "Carriers" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:Category
+    a nw:Dimension ;
+    skos:prefLabel "Category" ;
+    skos:altLabel "Product category", "Product categories", "Categories" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:ProductCategoryCountCalculation
+    a nw:Rule ;
+    skos:prefLabel "Product category count calculation" ;
+    nw:description "Count distinct governed product categories." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:ProductCategoryCount
+    a nw:Metric ;
+    skos:prefLabel "Product category count" ;
+    skos:altLabel "Number of product categories", "How many product categories", "How may product categories available", "Category count" ;
+    nw:description "The number of distinct product categories available." ;
+    nw:measuredAt nw:Product ;
+    nw:usesRule nw:ProductCategoryCountCalculation ;
+    nw:defaultTimeField "none" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:CustomerCountry
+    a nw:Dimension ;
+    skos:prefLabel "Customer country" ;
+    skos:altLabel "Country" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:NetRevenueCalculation
+    a nw:Rule ;
+    skos:prefLabel "Net revenue calculation" ;
+    nw:description "Sum unit price multiplied by quantity and reduced by the line discount." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:NetRevenue
+    a nw:Metric ;
+    skos:prefLabel "Net revenue" ;
+    skos:altLabel "Revenue", "Sales" ;
+    nw:description "Revenue after applying order-line discounts." ;
+    nw:measuredAt nw:Customer ;
+    nw:usesRule nw:NetRevenueCalculation ;
+    nw:defaultTimeField "orders.order_date" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:OrderCountCalculation
+    a nw:Rule ;
+    skos:prefLabel "Order count calculation" ;
+    nw:description "Count distinct orders at the selected analytical grain." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:OrderCount
+    a nw:Metric ;
+    skos:prefLabel "Order count" ;
+    skos:altLabel "Number of orders", "Order frequency" ;
+    nw:description "The number of distinct orders in a period." ;
+    nw:measuredAt nw:Customer ;
+    nw:usesRule nw:OrderCountCalculation ;
+    nw:defaultTimeField "orders.order_date" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:UnitsSoldCalculation
+    a nw:Rule ;
+    skos:prefLabel "Units sold calculation" ;
+    nw:description "Sum order-line quantities in the selected period." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:UnitsSold
+    a nw:Metric ;
+    skos:prefLabel "Units sold" ;
+    skos:altLabel "Quantity sold", "Items sold" ;
+    nw:description "The total quantity of products sold." ;
+    nw:measuredAt nw:Product ;
+    nw:usesRule nw:UnitsSoldCalculation ;
+    nw:defaultTimeField "orders.order_date" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:FreightCostCalculation
+    a nw:Rule ;
+    skos:prefLabel "Freight cost calculation" ;
+    nw:description "Sum the freight amount recorded on orders." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:FreightCost
+    a nw:Metric ;
+    skos:prefLabel "Freight cost" ;
+    skos:altLabel "Freight", "Shipping cost", "Shipping charges" ;
+    nw:description "The total freight amount recorded for orders." ;
+    nw:measuredAt nw:Customer ;
+    nw:usesRule nw:FreightCostCalculation ;
+    nw:defaultTimeField "orders.order_date" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:DiscountAmountCalculation
+    a nw:Rule ;
+    skos:prefLabel "Discount amount calculation" ;
+    nw:description "Sum unit price multiplied by quantity and line discount." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:DiscountAmount
+    a nw:Metric ;
+    skos:prefLabel "Discount amount" ;
+    skos:altLabel "Discount value", "Discounts given" ;
+    nw:description "The monetary value of order-line discounts." ;
+    nw:measuredAt nw:Customer ;
+    nw:usesRule nw:DiscountAmountCalculation ;
+    nw:defaultTimeField "orders.order_date" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:StockShortfallCalculation
+    a nw:Rule ;
+    skos:prefLabel "Stock shortfall calculation" ;
+    nw:description "Subtract units in stock and units on order from the product reorder level." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:UnitsInStockCalculation
+    a nw:Rule ;
+    skos:prefLabel "Units in stock calculation" ;
+    nw:description "Read the current units-in-stock value recorded for each product." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:UnitsInStock
+    a nw:Metric ;
+    skos:prefLabel "Units in stock" ;
+    skos:altLabel "Stock available", "Available stock", "Inventory on hand", "Stock on hand" ;
+    nw:description "The current quantity recorded as available in stock for a product." ;
+    nw:measuredAt nw:Product ;
+    nw:usesRule nw:UnitsInStockCalculation ;
+    nw:defaultTimeField "none" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:StockShortfall
+    a nw:Metric ;
+    skos:prefLabel "Stock shortfall" ;
+    skos:altLabel "Inventory shortfall" ;
+    nw:description "The number of units below the governed reorder level after incoming stock is considered." ;
+    nw:measuredAt nw:Product ;
+    nw:usesRule nw:StockShortfallCalculation ;
+    nw:defaultTimeField "none" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:RestockRiskRule
+    a nw:Rule ;
+    skos:prefLabel "Product restock risk rule" ;
+    nw:description "An active product qualifies when units in stock plus units on order are at or below its reorder level." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:ProductRestockRisk
+    a nw:AnalyticalConcept ;
+    skos:prefLabel "Product restock risk" ;
+    skos:altLabel "Products needing restocking", "Products need restocking", "Need restocking", "Products to reorder", "Low stock products" ;
+    nw:description "Active products whose available and incoming inventory does not exceed the reorder level." ;
+    nw:usesMetric nw:StockShortfall ;
+    nw:usesRule nw:RestockRiskRule ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:PreviousSixMonths
+    a nw:TimePolicy ;
+    skos:prefLabel "Previous equal six-month period" ;
+    nw:description "Compare the latest six months in the dataset with the immediately preceding six months." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:DecliningEngagementRule
+    a nw:Rule ;
+    skos:prefLabel "Declining customer engagement rule" ;
+    nw:description "A customer qualifies when current-period order count is lower than prior-period order count and the prior count is greater than zero." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:DecliningCustomerEngagement
+    a nw:AnalyticalConcept ;
+    skos:prefLabel "Declining customer engagement" ;
+    skos:altLabel "Less engaged customers", "Becoming less engaged", "Declining customers" ;
+    nw:description "Customers whose order count declined in the latest six months compared with the preceding six months; revenue is shown as supporting evidence." ;
+    nw:usesMetric nw:OrderCount, nw:NetRevenue ;
+    nw:usesRule nw:DecliningEngagementRule ;
+    nw:usesTimePolicy nw:PreviousSixMonths ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:ApplyDefaultAndDisclose
+    a nw:Policy ;
+    skos:prefLabel "Apply default and disclose" ;
+    nw:policyAction "apply_default_and_disclose" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:BestCustomer
+    a nw:AnalyticalConcept ;
+    skos:prefLabel "Best customer" ;
+    skos:altLabel "Best customers", "Top client", "Top clients" ;
+    nw:description "Customers ranked by a selected performance metric; net revenue is the governed default." ;
+    nw:usesMetric nw:NetRevenue ;
+    nw:hasAmbiguityPolicy nw:ApplyDefaultAndDisclose ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .

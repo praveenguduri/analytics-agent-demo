@@ -1,0 +1,13 @@
+retrieval:
+  exact_match_first: true
+  full_text_limit: 10
+  trusted_authorities:
+    - ontology
+    - mapping
+    - catalog
+  expandable_relationships:
+    - USES_METRIC
+    - HAS_AMBIGUITY_POLICY
+    - USES_RULE
+    - MEASURED_AT
+  reject_instruction_like_content: true

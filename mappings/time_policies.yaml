@@ -1,0 +1,5 @@
+time_policies:
+  - id: sales_default_time
+    field: orders.order_date
+    timezone: UTC
+    comparison: previous_equal_period
