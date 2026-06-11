@@ -62,7 +62,7 @@ def analytical_response() -> AgentResponse:
 def test_golden_dataset_is_machine_checkable() -> None:
     dataset = load_golden_questions()
 
-    assert len(dataset.questions) == 20
+    assert len(dataset.questions) == 21
     assert dataset.questions[0].expected.row_count == 8
     assert dataset.questions[5].setup == ["Who are our best customers?"]
 

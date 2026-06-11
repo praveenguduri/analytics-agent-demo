@@ -23,17 +23,22 @@ class AuditRepository:
                     status,
                     intent,
                     plan,
+                    technical_flow,
                     sql_statement,
                     row_count,
                     duration_ms,
                     error_type,
                     error_message
                 )
-                VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11)
+                VALUES (
+                    $1, $2, $3, $4, $5, $6::jsonb, $7::jsonb,
+                    $8, $9, $10, $11, $12
+                )
                 ON CONFLICT (trace_id) DO UPDATE
                 SET status = EXCLUDED.status,
                     intent = EXCLUDED.intent,
                     plan = EXCLUDED.plan,
+                    technical_flow = EXCLUDED.technical_flow,
                     sql_statement = EXCLUDED.sql_statement,
                     row_count = EXCLUDED.row_count,
                     duration_ms = EXCLUDED.duration_ms,
@@ -46,6 +51,11 @@ class AuditRepository:
                 record.status.value,
                 record.intent,
                 json.dumps(record.plan) if record.plan is not None else None,
+                (
+                    json.dumps(record.technical_flow)
+                    if record.technical_flow is not None
+                    else None
+                ),
                 record.sql_statement,
                 record.row_count,
                 record.duration_ms,
@@ -63,6 +73,7 @@ class AuditRepository:
                        status,
                        intent,
                        plan,
+                       technical_flow,
                        sql_statement,
                        row_count,
                        duration_ms,
@@ -80,6 +91,9 @@ class AuditRepository:
         plan = payload.get("plan")
         if isinstance(plan, str):
             payload["plan"] = json.loads(plan)
+        technical_flow = payload.get("technical_flow")
+        if isinstance(technical_flow, str):
+            payload["technical_flow"] = json.loads(technical_flow)
         return AuditRecord.model_validate(payload)
 
     async def list_recent(self, limit: int = 50) -> list[AuditRecord]:
@@ -94,6 +108,7 @@ class AuditRepository:
                        status,
                        intent,
                        plan,
+                       technical_flow,
                        sql_statement,
                        row_count,
                        duration_ms,
@@ -112,6 +127,9 @@ class AuditRepository:
             plan = payload.get("plan")
             if isinstance(plan, str):
                 payload["plan"] = json.loads(plan)
+            technical_flow = payload.get("technical_flow")
+            if isinstance(technical_flow, str):
+                payload["technical_flow"] = json.loads(technical_flow)
             results.append(AuditRecord.model_validate(payload))
         return results
 

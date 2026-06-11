@@ -28,6 +28,12 @@ dimensions:
       - products
     joins:
       - order_details_to_products
+  - iri: https://example.com/northwind/UnitsOnOrder
+    field: products.units_on_order
+    grain: units_on_order
+    source_schema: public
+    required_tables:
+      - products
   - iri: https://example.com/northwind/Supplier
     field: suppliers.company_name
     grain: supplier

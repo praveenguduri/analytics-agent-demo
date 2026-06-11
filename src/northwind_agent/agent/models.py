@@ -55,6 +55,7 @@ class PlanStep(BaseModel):
 class AgentContext(BaseModel):
     request_message: str
     intent: IntentExtraction
+    intent_source: str = "deterministic"
     resolutions: dict[str, SemanticResolution] = Field(default_factory=dict)
     expansions: dict[str, dict[str, list[dict[str, object]]]] = Field(
         default_factory=dict
@@ -68,11 +69,13 @@ class AgentPlan(BaseModel):
     objective: str
     intent: IntentType
     steps: list[PlanStep]
+    planner_source: str = "deterministic"
     semantic_query: SemanticQuery | None = None
     enumeration_dimension_iri: str | None = None
     diagnostic_type: str | None = None
     knowledge_iri: str | None = None
     chart_requested: bool = False
+    chart_mark: str = "bar"
     disclosures: list[str] = Field(default_factory=list)
     refusal_reason: str | None = None
     policy_decisions: list[PolicyDecision] = Field(default_factory=list)
@@ -94,6 +97,20 @@ class MeaningReference(BaseModel):
     matched_term: str
 
 
+class TechnicalFlowStage(BaseModel):
+    id: str
+    title: str
+    component: str
+    status: str
+    summary: str
+    evidence: list[str] = Field(default_factory=list)
+
+
+class TechnicalFlow(BaseModel):
+    context_snapshot: dict[str, Any]
+    stages: list[TechnicalFlowStage]
+
+
 class AgentResponse(BaseModel):
     trace_id: str | None = None
     answer: str
@@ -104,3 +121,4 @@ class AgentResponse(BaseModel):
     chart: dict[str, Any] | None = None
     sql: str | None = None
     disclosures: list[str] = Field(default_factory=list)
+    technical_flow: TechnicalFlow | None = None

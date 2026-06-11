@@ -1,7 +1,21 @@
+FROM node:22-alpine AS frontend-build
+
+WORKDIR /frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/src ./src
+RUN npm run build
+
+
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    NORTHWIND_ASSET_ROOT=/app \
+    NORTHWIND_FRONTEND_DIR=/app/frontend/dist
 
 WORKDIR /app
 
@@ -15,7 +29,8 @@ COPY migrations ./migrations
 COPY ontology ./ontology
 COPY scripts ./scripts
 COPY northwind.sql ./
+COPY --from=frontend-build /frontend/dist ./frontend/dist
 
-EXPOSE 8000
+EXPOSE 8080
 
-CMD ["sh", "-c", "python scripts/bootstrap.py && python -m northwind_agent"]
+CMD ["python", "-m", "northwind_agent"]

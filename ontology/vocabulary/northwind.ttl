@@ -97,6 +97,35 @@ nw:ProductCategoryCount
     nw:version "1.0.0" ;
     nw:status "active" .
 
+nw:ProductCountCalculation
+    a nw:Rule ;
+    skos:prefLabel "Product count calculation" ;
+    nw:description "Count distinct products in the governed product catalog." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:ProductCount
+    a nw:Metric ;
+    skos:prefLabel "Product count" ;
+    skos:altLabel "Number of products", "How many products", "How may products" ;
+    nw:description "The number of distinct products matching the selected filters." ;
+    nw:measuredAt nw:Product ;
+    nw:usesRule nw:ProductCountCalculation ;
+    nw:defaultTimeField "none" ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
+nw:UnitsOnOrder
+    a nw:Dimension ;
+    skos:prefLabel "Units on order" ;
+    skos:altLabel "Units in orders", "Incoming units", "Units ordered" ;
+    nw:description "The quantity currently recorded as being on order for a product." ;
+    nw:owner nw:SalesOperations ;
+    nw:version "1.0.0" ;
+    nw:status "active" .
+
 nw:CustomerCountry
     a nw:Dimension ;
     skos:prefLabel "Customer country" ;

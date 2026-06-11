@@ -34,7 +34,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .brand strong { font-size: 15px; line-height: 1.2; }
 .brand span { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .header-actions { gap: 12px; }
-.service-status { gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.service-status { gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; border: 0; background: transparent; padding: 6px 4px; }
+.service-status:hover { color: var(--ink); }
 .service-status > span { width: 7px; height: 7px; border-radius: 50%; background: #a8b2bb; }
 .status-ready > span { background: #36a270; box-shadow: 0 0 0 3px #e0f3e9; }
 .status-offline > span { background: var(--red); box-shadow: 0 0 0 3px #fae7e7; }
@@ -109,7 +110,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .inspector-heading { padding: 16px 18px 14px; background: #fff; display: flex; justify-content: space-between; }
 .inspector-heading > div { display: flex; flex-direction: column; gap: 3px; }
 .inspector-heading strong { font-size: 14px; }
-.panel-tabs { display: grid; grid-template-columns: repeat(6, 1fr); padding: 0 8px; border-bottom: 1px solid var(--line); background: #fff; }
+.panel-tabs { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 6px; border-bottom: 1px solid var(--line); background: #fff; }
 .panel-tabs button { height: 48px; min-width: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .panel-tabs button span { font-size: 9px; font-weight: 600; }
 .panel-tabs button:hover { color: var(--ink); }
@@ -175,6 +176,29 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .audit-list div { display: grid; grid-template-columns: 70px 1fr; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 10px; }
 .audit-list dt { color: var(--muted); }
 .audit-list dd { margin: 0; overflow-wrap: anywhere; }
+.flow-summary { display: flex; align-items: flex-start; gap: 10px; padding: 12px; background: #eaf3f7; color: #356c82; border-radius: 7px; }
+.flow-summary div { display: flex; flex-direction: column; gap: 3px; }
+.flow-summary span { color: var(--muted); font-size: 10px; }
+.flow-summary strong { color: var(--ink); font-size: 12px; }
+.flow-pipeline { margin: 0; padding: 0; list-style: none; }
+.flow-stage { display: grid; grid-template-columns: 32px minmax(0, 1fr); }
+.flow-rail { position: relative; display: flex; justify-content: center; }
+.flow-stage:not(:last-child) .flow-rail::after { content: ""; position: absolute; top: 31px; bottom: 0; border-left: 1px solid #b9c7ce; }
+.flow-rail > span { z-index: 1; width: 28px; height: 28px; display: grid; place-items: center; color: var(--teal-dark); background: #e5f3f4; border: 1px solid #c4dfe1; border-radius: 6px; }
+.flow-stage-skipped .flow-rail > span { color: #7c8992; background: #f0f2f3; border-color: #d9dfe2; }
+.flow-stage-body { min-width: 0; padding: 0 0 18px 8px; }
+.flow-stage-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.flow-stage-heading > div { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.flow-stage-heading small { color: #91a0aa; font: 500 8px "IBM Plex Mono", monospace; }
+.flow-stage-heading strong { font-size: 11px; }
+.flow-stage-heading > span { flex: none; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 5px; color: #526671; background: #eef2f3; border-radius: 3px; font-size: 8px; }
+.flow-stage-body > p { margin: 5px 0; color: #52616c; font-size: 10px; line-height: 1.45; }
+.flow-evidence { margin: 7px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; list-style: none; }
+.flow-evidence li { display: grid; grid-template-columns: 13px minmax(0, 1fr); gap: 3px; align-items: start; color: var(--muted); font-size: 9px; line-height: 1.4; overflow-wrap: anywhere; }
+.flow-evidence svg { margin-top: 1px; color: var(--green); }
+.flow-context { border-top: 1px solid var(--line); padding-top: 14px; }
+.flow-context summary { cursor: pointer; color: var(--ink); font-size: 11px; font-weight: 700; }
+.flow-context[open] summary { margin-bottom: 10px; }
 
 .trace-viewer { min-height: 100vh; background: #f5f7f8; display: grid; grid-template-rows: auto auto 1fr; }
 .trace-viewer-header { min-height: 68px; padding: 10px 18px; display: grid; grid-template-columns: 1fr minmax(280px, 520px) auto; align-items: center; gap: 18px; background: #fff; border-bottom: 1px solid var(--line); }

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Database,
   GitBranch,
+  Network,
   Menu,
   PanelRightClose,
   ShieldCheck,
@@ -20,6 +21,7 @@ import { DataPanel } from "./panels/DataPanel";
 import { MeaningPanel } from "./panels/MeaningPanel";
 import { MemoryPanel } from "./panels/MemoryPanel";
 import { PlanPanel } from "./panels/PlanPanel";
+import { FlowPanel } from "./panels/FlowPanel";
 import { SafetyPanel } from "./panels/SafetyPanel";
 import { TracePanel } from "./panels/TracePanel";
 import { TraceViewer } from "./components/TraceViewer";
@@ -31,9 +33,10 @@ import {
   type InspectionState,
 } from "./state/session";
 
-type Panel = "meaning" | "plan" | "data" | "memory" | "safety" | "trace";
+type Panel = "flow" | "meaning" | "plan" | "data" | "memory" | "safety" | "trace";
 
 const PANELS: Array<{ id: Panel; label: string; icon: typeof BookOpen }> = [
+  { id: "flow", label: "Flow", icon: Network },
   { id: "meaning", label: "Meaning", icon: BookOpen },
   { id: "plan", label: "Plan", icon: GitBranch },
   { id: "data", label: "Data", icon: Database },
@@ -57,7 +60,7 @@ export function App() {
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
   const [activeTurnId, setActiveTurnId] = useState<string>();
   const [inspection, setInspection] = useState<InspectionState>({});
-  const [activePanel, setActivePanel] = useState<Panel>("meaning");
+  const [activePanel, setActivePanel] = useState<Panel>("flow");
   const [pending, setPending] = useState(false);
   const [health, setHealth] = useState<HealthResponse>();
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -72,8 +75,17 @@ export function App() {
     turns.some((turn) => turn.question === step.prompt && turn.response),
   ).length;
 
+  async function checkHealth() {
+    setHealth(undefined);
+    try {
+      setHealth(await api.health());
+    } catch {
+      setHealth({ status: "offline" });
+    }
+  }
+
   useEffect(() => {
-    api.health().then(setHealth).catch(() => setHealth({ status: "offline" }));
+    void checkHealth();
   }, []);
 
   async function inspectTurn(turn: ConversationTurn) {
@@ -110,8 +122,7 @@ export function App() {
       setTurns((value) => value.map((item) => item.id === turn.id ? completed : item));
       await inspectTurn(completed);
       if (response.intent === "unsafe") setActivePanel("safety");
-      else if (response.intent === "knowledge") setActivePanel("meaning");
-      else setActivePanel("data");
+      else setActivePanel("flow");
     } catch (reason) {
       const error = reason instanceof Error ? reason.message : "The agent is unavailable.";
       setTurns((value) => value.map((item) => item.id === turn.id ? { ...item, error } : item));
@@ -126,7 +137,7 @@ export function App() {
     setTurns([]);
     setActiveTurnId(undefined);
     setInspection({});
-    setActivePanel("meaning");
+    setActivePanel("flow");
     setDemoOpen(false);
   }
 
@@ -144,10 +155,15 @@ export function App() {
           <div><strong>Northwind Intelligence</strong><span>Governed AI-on-BI agent</span></div>
         </div>
         <div className="header-actions">
-          <div className={`service-status status-${health?.status ?? "checking"}`}>
+          <button
+            className={`service-status status-${health?.status ?? "checking"}`}
+            type="button"
+            onClick={checkHealth}
+            title="Check backend readiness"
+          >
             <span />
             {health?.status === "ready" ? "Systems ready" : health?.status === "offline" ? "Backend offline" : "Checking systems"}
-          </div>
+          </button>
           <button className="demo-button" type="button" onClick={() => setDemoOpen((value) => !value)}>
             <Menu size={16} />
             Demo guide
@@ -219,6 +235,7 @@ export function App() {
           </nav>
           <div className="panel-content">
             {!response && <div className="inspector-empty"><Activity size={22} /><strong>Evidence appears here</strong><p>Select a suggested question or ask your own.</p></div>}
+            {response && activePanel === "flow" && <FlowPanel response={response} />}
             {response && activePanel === "meaning" && <MeaningPanel response={response} />}
             {response && activePanel === "plan" && <PlanPanel response={response} />}
             {response && activePanel === "data" && <DataPanel response={response} />}

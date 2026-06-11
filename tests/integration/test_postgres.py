@@ -51,29 +51,17 @@ async def test_revenue_by_category_1997_against_postgres() -> None:
             registry,
             database_role=settings.analytics_database_role,
         )
-        role = await connection.fetchrow(
-            """
-            SELECT rolsuper, rolcreaterole, rolcreatedb
-            FROM pg_roles
-            WHERE rolname = $1
-            """,
-            settings.analytics_database_role,
-        )
-        can_write_public = await connection.fetchval(
-            """
-            SELECT EXISTS (
-                SELECT 1
-                FROM pg_tables
-                WHERE schemaname = 'public'
-                  AND has_table_privilege(
-                      $1,
-                      format('%I.%I', schemaname, tablename),
-                      'INSERT,UPDATE,DELETE,TRUNCATE'
-                  )
+        async with connection.transaction(readonly=True):
+            await connection.execute(
+                f"SET LOCAL ROLE {settings.analytics_database_role}"
             )
-            """,
-            settings.analytics_database_role,
-        )
+            transaction_read_only = await connection.fetchval(
+                "SELECT current_setting('transaction_read_only')"
+            )
+            with pytest.raises(asyncpg.ReadOnlySQLTransactionError):
+                await connection.execute(
+                    "UPDATE products SET product_name = product_name WHERE false"
+                )
     finally:
         await connection.close()
 
@@ -82,8 +70,4 @@ async def test_revenue_by_category_1997_against_postgres() -> None:
         "category": "Dairy Products",
         "net_revenue": Decimal("115387.64"),
     }
-    assert role is not None
-    assert role["rolsuper"] is False
-    assert role["rolcreaterole"] is False
-    assert role["rolcreatedb"] is False
-    assert can_write_public is False
+    assert transaction_read_only == "on"

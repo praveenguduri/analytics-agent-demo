@@ -8,7 +8,11 @@ from northwind_agent.agent.models import (
 )
 from northwind_agent.agent.context import fallback_intent
 from northwind_agent.agent.planner import create_plan
-from northwind_agent.agent.response import _meaning
+from northwind_agent.agent.response import _meaning, build_technical_flow
+from northwind_agent.agent.models import AgentExecution
+from northwind_agent.data.models import QueryColumn
+from northwind_agent.sql.models import CompiledQuery
+from northwind_agent.tools.sql_analysis import SqlAnalysisResult
 from northwind_agent.semantic.models import (
     MatchType,
     SemanticCandidate,
@@ -30,6 +34,8 @@ PRODUCT_RESTOCK_RISK = (
 PRODUCT_CATEGORY_COUNT = (
     "https://example.com/northwind/ProductCategoryCount"
 )
+PRODUCT_COUNT = "https://example.com/northwind/ProductCount"
+UNITS_ON_ORDER = "https://example.com/northwind/UnitsOnOrder"
 UNITS_IN_STOCK = "https://example.com/northwind/UnitsInStock"
 
 
@@ -148,6 +154,100 @@ def test_plan_enumerates_product_categories_without_metric() -> None:
         PlanAction.ENUMERATE_DIMENSION,
         PlanAction.COMPOSE_RESPONSE,
     ]
+
+
+def test_plan_counts_products_with_no_units_on_order() -> None:
+    context = AgentContext(
+        request_message="How may products are with no units in orders",
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Count products with no units on order",
+        ),
+        resolutions={
+            "how may products": resolution(
+                "how may products",
+                PRODUCT_COUNT,
+                "Metric",
+                "Product count",
+            ),
+            "products": resolution(
+                "products",
+                PRODUCT,
+                "Entity",
+                "Product",
+            ),
+            "units in orders": resolution(
+                "units in orders",
+                UNITS_ON_ORDER,
+                "Dimension",
+                "Units on order",
+            ),
+        },
+    )
+
+    plan = create_plan(context, build_registry())
+
+    assert plan.semantic_query is not None
+    assert plan.semantic_query.metric_iri == PRODUCT_COUNT
+    assert plan.semantic_query.dimension_iris == []
+    assert len(plan.semantic_query.filters) == 1
+    assert plan.semantic_query.filters[0].dimension_iri == UNITS_ON_ORDER
+    assert plan.semantic_query.filters[0].value == 0
+    assert plan.chart_requested is False
+    assert "equals zero" in plan.disclosures[0]
+
+
+def test_technical_flow_exposes_bounded_context_and_tool_handoff() -> None:
+    context = AgentContext(
+        request_message="Show revenue by category for 1997.",
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Revenue by category",
+            year=1997,
+        ),
+        intent_source="deterministic semantic match",
+        resolutions={
+            "revenue": resolution("revenue", NET_REVENUE, "Metric", "Net revenue"),
+            "category": resolution("category", CATEGORY, "Dimension", "Category"),
+        },
+    )
+    plan = create_plan(context, build_registry())
+    execution = AgentExecution(
+        analysis=SqlAnalysisResult(
+            compiled_query=CompiledQuery(
+                statement="SELECT 1",
+                output_columns=["net_revenue"],
+            ),
+            columns=[QueryColumn(name="net_revenue")],
+            rows=[{"net_revenue": 1}],
+            row_count=1,
+            elapsed_ms=1,
+        )
+    )
+
+    flow = build_technical_flow(
+        context,
+        plan,
+        execution,
+        memory_saved=True,
+    )
+
+    assert flow.context_snapshot["intent_source"] == (
+        "deterministic semantic match"
+    )
+    assert len(flow.context_snapshot["resolved_terms"]) == 2
+    assert [stage.id for stage in flow.stages] == [
+        "input",
+        "memory-load",
+        "intent",
+        "grounding",
+        "planning",
+        "tool",
+        "response",
+        "memory-save",
+    ]
+    assert flow.stages[5].component == "SQL analysis"
+    assert flow.stages[-1].status == "completed"
 
 
 def test_meaning_includes_inherited_session_objects() -> None:

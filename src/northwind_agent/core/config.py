@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     model_api_key: SecretStr
     model_name: str = "gpt-oss-120b"
     model_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+    llm_planner_enabled: bool = True
 
     langfuse_host: str
     langfuse_public_key: SecretStr

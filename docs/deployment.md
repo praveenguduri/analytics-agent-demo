@@ -1,5 +1,55 @@
 # Container Deployment
 
+## Cloud Run from source
+
+Cloud Run source deployment detects the repository `Dockerfile`, builds it with
+Cloud Build, stores the image in Artifact Registry, and deploys the resulting
+revision. The Docker build compiles the Vite frontend and packages it into the
+same FastAPI container.
+
+The runtime container does not run migrations or publish the ontology during
+cold starts. Prepare cloud data once from the repository after PostgreSQL and
+Neo4j Aura credentials are present in `.env`:
+
+```bash
+.venv/bin/python scripts/bootstrap.py
+```
+
+Create the Cloud Run environment file:
+
+```bash
+cp deploy/cloud-run.env.yaml.example deploy/cloud-run.env.yaml
+```
+
+Use the Supabase **session pooler** URL on port `5432` for `POSTGRES_DSN`.
+Supabase's direct free-tier endpoint is IPv6, while the shared session pooler
+provides IPv4 and supports the persistent connections used by `asyncpg`.
+Include `sslmode=require`.
+
+Fill in Supabase, Neo4j Aura, OpenRouter, and Langfuse values, then deploy:
+
+```bash
+GCP_PROJECT_ID=your-project-id \
+GCP_REGION=us-central1 \
+./scripts/deploy_cloud_run.sh
+```
+
+The script enables Cloud Run, Cloud Build, and Artifact Registry APIs and
+deploys a public service from the repository source. It uses one vCPU, 1 GiB
+memory, zero minimum instances, two maximum instances, and a five-minute
+request timeout.
+
+`deploy/cloud-run.env.yaml` contains credentials and is excluded from Git and
+the Docker build context. Cloud Run injects `PORT`; the API binds to that port
+on `0.0.0.0`.
+
+The deployed service has one public origin:
+
+- `/` serves the stakeholder UI.
+- `/api/v1/*` serves the FastAPI API.
+- Opening the UI wakes a cold instance and its readiness request checks the
+  backend dependencies.
+
 ## Start
 
 From the repository root:
@@ -29,6 +79,10 @@ MODEL_BASE_URL=http://host.docker.internal:8080/v1
 
 Override `MODEL_BASE_URL`, `MODEL_API_KEY`, and `MODEL_NAME` in the shell or a
 Compose environment file when needed.
+
+`LLM_PLANNER_ENABLED=true` keeps deterministic planning as the primary path and
+enables the constrained LLM planner only when deterministic planning cannot
+form one governed plan.
 
 ## Stop and reset
 

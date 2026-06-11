@@ -35,6 +35,8 @@ def test_ontology_conforms_and_compiles_deterministically() -> None:
     assert first == second
     assert first.release_id == first.source_hash[:16]
     assert any(node.key == str(NW.NetRevenue) for node in first.nodes)
+    assert any(node.key == str(NW.ProductCount) for node in first.nodes)
+    assert any(node.key == str(NW.UnitsOnOrder) for node in first.nodes)
     assert any(edge.relationship == "MAPS_TO_EXPRESSION" for edge in first.edges)
 
 

@@ -248,6 +248,26 @@ questions:
         - "Product Category Count: 8"
       max_latency_ms: 8000
 
+  - id: products_with_no_units_on_order
+    prompt: How may products are with no units in orders
+    expected:
+      intent: analysis
+      meaning_iris:
+        - https://example.com/northwind/ProductCount
+        - https://example.com/northwind/UnitsOnOrder
+      sql_required: true
+      chart_required: false
+      row_count: 1
+      top_row:
+        product_count: 60
+      filter_values:
+        - 0
+      answer_contains:
+        - "Product Count: 60"
+      disclosure_contains:
+        - equals zero
+      max_latency_ms: 8000
+
   - id: product_category_list
     prompt: Can you show me all product categories
     expected:

@@ -65,3 +65,13 @@ nw:HighestStockProductQuestion
     a nw:Example ;
     skos:prefLabel "What is the product with highest stock available?" ;
     nw:resolvesTo nw:UnitsInStock, nw:Product .
+
+nw:ProductsWithNoUnitsOnOrderQuestion
+    a nw:Example ;
+    skos:prefLabel "How many products have no units on order?" ;
+    nw:resolvesTo nw:ProductCount, nw:UnitsOnOrder .
+
+nw:ProductsWithNoUnitsInOrdersTypoQuestion
+    a nw:Example ;
+    skos:prefLabel "How may products are with no units in orders" ;
+    nw:resolvesTo nw:ProductCount, nw:UnitsOnOrder .

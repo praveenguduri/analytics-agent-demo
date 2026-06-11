@@ -9,6 +9,7 @@ from northwind_agent.data.models import CatalogColumn, DatabaseCatalog
 from northwind_agent.data.schema_registry import SchemaRegistry, load_schema_registry
 from northwind_agent.ontology.compiler import load_mapping_bundle
 from northwind_agent.semantic.query import (
+    SemanticFilter,
     SemanticSort,
     SortDirection,
     TimeRange,
@@ -32,6 +33,8 @@ CATEGORY = "https://example.com/northwind/Category"
 PRODUCT_CATEGORY_COUNT = (
     "https://example.com/northwind/ProductCategoryCount"
 )
+PRODUCT_COUNT = "https://example.com/northwind/ProductCount"
+UNITS_ON_ORDER = "https://example.com/northwind/UnitsOnOrder"
 UNITS_IN_STOCK = "https://example.com/northwind/UnitsInStock"
 
 
@@ -134,6 +137,36 @@ def test_compile_dimensionless_product_category_count() -> None:
 
     assert compiled.output_columns == ["product_category_count"]
     assert "COUNT(DISTINCT categories.category_id)" in compiled.statement
+    assert "GROUP BY" not in compiled.statement
+    assert validation.valid is True
+
+
+def test_compile_product_count_with_zero_units_on_order_filter() -> None:
+    registry = build_registry()
+    query = build_semantic_query(
+        PRODUCT_COUNT,
+        [],
+        filters=[
+            SemanticFilter(
+                dimension_iri=UNITS_ON_ORDER,
+                value=0,
+            )
+        ],
+    )
+
+    compiled = compile_sql(query, registry)
+    validation = validate_sql(
+        compiled.statement,
+        SqlPolicy(
+            allowed_tables=registry.catalog.table_names(),
+            restricted_columns=registry.restricted_fields,
+        ),
+    )
+
+    assert compiled.parameters == [0]
+    assert compiled.output_columns == ["product_count"]
+    assert "COUNT(DISTINCT products.product_id)" in compiled.statement
+    assert "WHERE products.units_on_order = $1" in compiled.statement
     assert "GROUP BY" not in compiled.statement
     assert validation.valid is True
 

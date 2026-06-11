@@ -82,6 +82,18 @@ metrics:
       - categories.category_id
     default_time_field: none
     supports_dimensionless: true
+  - iri: https://example.com/northwind/ProductCount
+    expression_id: product_count_expression
+    expression: COUNT(DISTINCT products.product_id)
+    result_type: integer
+    grain: product
+    source_schema: public
+    required_tables:
+      - products
+    required_columns:
+      - products.product_id
+    default_time_field: none
+    supports_dimensionless: true
   - iri: https://example.com/northwind/UnitsInStock
     expression_id: units_in_stock_expression
     expression: MAX(products.units_in_stock)

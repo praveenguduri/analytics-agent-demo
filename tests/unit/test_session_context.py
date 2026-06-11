@@ -72,6 +72,7 @@ def extraction_proposal(**changes: Any) -> dict[str, Any]:
         "period_shift_direction": "none",
         "period_shift_years": 0,
         "chart_change": "unchanged",
+        "chart_type_change": "unchanged",
         "result_limit": 0,
         "metric_iri": "",
         "grouping_dimension_iris": [],
@@ -259,9 +260,49 @@ def test_table_only_follow_up_suppresses_chart_and_persists_preference() -> None
     plan = create_plan(context, build_registry())
 
     assert result is not None
-    assert result.presentation == {"chart_requested": False}
+    assert result.presentation == {
+        "chart_requested": False,
+        "chart_mark": "bar",
+    }
     assert plan.chart_requested is False
     assert PlanAction.GENERATE_CHART not in [step.action for step in plan.steps]
+
+
+@pytest.mark.asyncio
+async def test_line_chart_command_reuses_query_without_model_call() -> None:
+    model = StubStructuredModel(fail=True)
+
+    result = await resolve_follow_up_hybrid(
+        "can you plot line chart",
+        session_context(),
+        cast(ModelClient, model),
+        build_registry(),
+    )
+
+    assert model.calls == 0
+    assert result is not None
+    assert result.semantic_query == session_context().last_semantic_query
+    assert result.chart_requested is True
+    assert result.chart_mark == "line"
+    assert result.presentation == {
+        "chart_requested": True,
+        "chart_mark": "line",
+    }
+
+    context = AgentContext(
+        request_message="can you plot line chart",
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Plot line chart",
+        ),
+        session=session_context(),
+        follow_up=result,
+    )
+    plan = create_plan(context, build_registry())
+
+    assert plan.chart_requested is True
+    assert plan.chart_mark == "line"
+    assert PlanAction.GENERATE_CHART in [step.action for step in plan.steps]
 
 
 def test_stored_table_preference_applies_to_new_analysis() -> None:

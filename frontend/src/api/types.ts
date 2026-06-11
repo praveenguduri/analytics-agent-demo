@@ -38,6 +38,7 @@ export interface AgentPlan {
   diagnostic_type?: string | null;
   knowledge_iri?: string | null;
   chart_requested: boolean;
+  chart_mark?: "bar" | "line" | string;
   disclosures: string[];
   refusal_reason?: string | null;
   policy_decisions: PolicyDecision[];
@@ -55,6 +56,21 @@ export interface AgentResponse {
   chart?: { specification?: Record<string, unknown> } | Record<string, unknown> | null;
   sql?: string | null;
   disclosures: string[];
+  technical_flow?: TechnicalFlow | null;
+}
+
+export interface TechnicalFlowStage {
+  id: string;
+  title: string;
+  component: string;
+  status: "completed" | "skipped" | "blocked" | string;
+  summary: string;
+  evidence: string[];
+}
+
+export interface TechnicalFlow {
+  context_snapshot: Record<string, unknown>;
+  stages: TechnicalFlowStage[];
 }
 
 export interface AuditRecord {
@@ -64,6 +80,7 @@ export interface AuditRecord {
   status: "succeeded" | "failed";
   intent?: string | null;
   plan?: AgentPlan | null;
+  technical_flow?: TechnicalFlow | null;
   sql_statement?: string | null;
   row_count?: number | null;
   duration_ms: number;

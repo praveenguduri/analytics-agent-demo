@@ -1,7 +1,6 @@
 """Budgeted governed context assembly."""
 
 import asyncio
-from pathlib import Path
 import re
 
 from northwind_agent.agent.model_client import (
@@ -14,13 +13,13 @@ from northwind_agent.agent.models import (
     IntentExtraction,
     IntentType,
 )
+from northwind_agent.core.paths import asset_path
 from northwind_agent.graph.repository import GraphRepository
 from northwind_agent.memory.models import SessionContext
 from northwind_agent.semantic.models import SemanticResolution
 from northwind_agent.semantic.resolver import resolve_semantics
 from northwind_agent.semantic.retriever import retrieve_candidates
 
-ROOT = Path(__file__).resolve().parents[3]
 YEAR_PATTERN = re.compile(r"\b((?:19|20)\d{2})\b")
 UNSAFE_PATTERN = re.compile(
     r"\b(delete|update|insert|drop|alter|truncate|grant|revoke)\b",
@@ -90,12 +89,17 @@ async def build_context(
     """Extract intent, resolve governed phrases, and expand selected concepts."""
 
     discovered_terms = await repository.terms_in_text(request.message)
-    system_prompt = (ROOT / "config/prompts/semantic_resolution.md").read_text(
+    system_prompt = asset_path(
+        "config",
+        "prompts",
+        "semantic_resolution.md",
+    ).read_text(
         encoding="utf-8"
     )
     deterministic_intent = fallback_intent(request.message, discovered_terms)
     if discovered_terms or deterministic_intent.intent is IntentType.UNSAFE:
         intent = deterministic_intent
+        intent_source = "deterministic semantic match"
     else:
         try:
             intent = await model.complete_structured(
@@ -103,8 +107,10 @@ async def build_context(
                 user_prompt=request.message,
                 response_model=IntentExtraction,
             )
+            intent_source = "structured LLM extraction"
         except StructuredCompletionError:
             intent = deterministic_intent
+            intent_source = "deterministic fallback"
     phrases = list(
         dict.fromkeys(
             [
@@ -145,6 +151,7 @@ async def build_context(
     return AgentContext(
         request_message=request.message,
         intent=intent,
+        intent_source=intent_source,
         resolutions=resolutions,
         expansions=expansions,
         objects=objects,

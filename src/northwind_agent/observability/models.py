@@ -18,6 +18,7 @@ class AuditRecord(BaseModel):
     status: AuditStatus
     intent: str | None = None
     plan: dict[str, object] | None = None
+    technical_flow: dict[str, object] | None = None
     sql_statement: str | None = None
     row_count: int | None = Field(default=None, ge=0)
     duration_ms: float = Field(ge=0)

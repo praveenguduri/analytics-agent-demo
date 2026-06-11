@@ -1,12 +1,9 @@
 """Typed tool registration and policy metadata."""
 
-from pathlib import Path
-
 import yaml
 
+from northwind_agent.core.paths import asset_path
 from northwind_agent.tools.models import SideEffect, ToolDefinition, ToolName
-
-ROOT = Path(__file__).resolve().parents[3]
 
 
 class ToolRegistry:
@@ -26,7 +23,7 @@ def create_tool_registry() -> ToolRegistry:
     """Create the read-only initial tool registry."""
 
     payload = yaml.safe_load(
-        (ROOT / "config/tools.yaml").read_text(encoding="utf-8")
+        asset_path("config", "tools.yaml").read_text(encoding="utf-8")
     )
     definitions = [
         ToolDefinition.model_validate(item) for item in payload.get("tools", [])

@@ -30,6 +30,7 @@ def test_settings_use_expected_defaults() -> None:
     assert settings.app_reload is False
     assert settings.model_name == "gpt-oss-120b"
     assert settings.model_timeout_seconds == 60
+    assert settings.llm_planner_enabled is True
 
 
 def test_settings_keep_secrets_masked() -> None:

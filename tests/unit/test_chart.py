@@ -41,6 +41,21 @@ def test_generate_bar_chart_from_normalized_result() -> None:
     assert chart.specification["encoding"]["y"]["field"] == "net_revenue"
 
 
+def test_generate_line_chart_from_normalized_result() -> None:
+    chart = generate_chart(
+        result(),
+        ChartRequest(
+            title="Revenue by category, 1997",
+            category_field="category",
+            value_field="net_revenue",
+            value_title="Net revenue",
+            mark="line",
+        ),
+    )
+
+    assert chart.specification["mark"]["type"] == "line"
+
+
 def test_chart_rejects_fields_not_present_in_result() -> None:
     with pytest.raises(ValueError, match="not present"):
         generate_chart(

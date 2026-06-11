@@ -11,6 +11,7 @@ Return every field in the response schema. Use these unchanged sentinels:
 - empty string for no metric change or clarification question
 - "none" for no relative period shift
 - "unchanged" for no chart change
+- "unchanged" for no chart-type change
 
 Supported changes:
 
@@ -19,6 +20,7 @@ Supported changes:
 - set_period: use inclusive calendar start_year and end_year
 - shift_period: use N calendar years immediately next to or previous to the active period
 - set_chart: enable or disable chart presentation
+- set_chart_type: switch chart presentation between bar and line
 - set_limit: change the bounded row count
 - set_metric: replace the metric with one allowed metric identifier
 - set_grouping: replace grouping with allowed dimension identifiers

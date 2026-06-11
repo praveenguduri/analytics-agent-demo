@@ -12,10 +12,12 @@ from northwind_agent.agent.models import (
 )
 from northwind_agent.data.schema_registry import SchemaRegistry
 from northwind_agent.memory.context_manager import (
+    effective_chart_mark,
     effective_chart_requested,
     follow_up_query,
 )
 from northwind_agent.semantic.query import (
+    SemanticFilter,
     SemanticSort,
     SortDirection,
     TimeRange,
@@ -33,6 +35,7 @@ DECLINING_ENGAGEMENT_IRI = (
 PRODUCT_RESTOCK_RISK_IRI = (
     "https://example.com/northwind/ProductRestockRisk"
 )
+UNITS_ON_ORDER_IRI = "https://example.com/northwind/UnitsOnOrder"
 GROUPING_CUE_PATTERN = re.compile(r"\b(by|per|for each)\b", re.IGNORECASE)
 ENUMERATION_CUE_PATTERN = re.compile(
     r"\b(show|list|display|give|what|which|all|available)\b",
@@ -40,6 +43,10 @@ ENUMERATION_CUE_PATTERN = re.compile(
 )
 HIGHEST_PATTERN = re.compile(r"\b(highest|largest|maximum)\b", re.IGNORECASE)
 LOWEST_PATTERN = re.compile(r"\b(lowest|smallest|minimum)\b", re.IGNORECASE)
+NO_UNITS_ON_ORDER_PATTERN = re.compile(
+    r"\b(?:no|zero|0)\s+units?\s+(?:on|in)\s+orders?\b",
+    re.IGNORECASE,
+)
 
 
 def _selected_iris(context: AgentContext, node_types: set[str]) -> list[str]:
@@ -56,6 +63,7 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
 
     intent = context.intent
     chart_requested = effective_chart_requested(context)
+    chart_mark = effective_chart_mark(context)
     if intent.intent is IntentType.UNSAFE:
         return AgentPlan(
             objective=context.request_message,
@@ -93,6 +101,7 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
             steps=steps,
             semantic_query=semantic_query,
             chart_requested=follow_up.chart_requested,
+            chart_mark=follow_up.chart_mark,
             disclosures=follow_up.disclosures,
         )
 
@@ -157,6 +166,7 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
             steps=steps,
             diagnostic_type="declining_customer_engagement",
             chart_requested=chart_requested,
+            chart_mark=chart_mark,
             disclosures=[
                 "Compared the latest six months in the dataset with the immediately preceding six months.",
                 "Declining engagement requires a lower current order count; revenue is supporting evidence.",
@@ -185,6 +195,7 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
             steps=steps,
             diagnostic_type="product_restock_risk",
             chart_requested=chart_requested,
+            chart_mark=chart_mark,
             disclosures=[
                 "Included active products whose stock plus incoming units does not exceed the reorder level."
             ],
@@ -241,6 +252,23 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
     if metric_iris[0] not in registry.metrics:
         raise PlanningError(f"Metric has no SQL mapping: {metric_iris[0]}")
     metric = registry.metrics[metric_iris[0]]
+    filters: list[SemanticFilter] = []
+    if (
+        UNITS_ON_ORDER_IRI in dimension_iris
+        and NO_UNITS_ON_ORDER_PATTERN.search(context.request_message)
+    ):
+        filters.append(
+            SemanticFilter(
+                dimension_iri=UNITS_ON_ORDER_IRI,
+                value=0,
+            )
+        )
+        dimension_iris = [
+            iri for iri in dimension_iris if iri != UNITS_ON_ORDER_IRI
+        ]
+        disclosures.append(
+            "Interpreted no units on order as products where units_on_order equals zero."
+        )
     if (
         metric.supports_dimensionless
         and not GROUPING_CUE_PATTERN.search(context.request_message)
@@ -271,6 +299,7 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
         metric_iris[0],
         dimension_iris,
         time_range=time_range,
+        filters=filters,
         sort=[
             SemanticSort(
                 field=metric_alias,
@@ -303,5 +332,6 @@ def create_plan(context: AgentContext, registry: SchemaRegistry) -> AgentPlan:
         steps=steps,
         semantic_query=semantic_query,
         chart_requested=chart_requested,
+        chart_mark=chart_mark,
         disclosures=disclosures,
     )

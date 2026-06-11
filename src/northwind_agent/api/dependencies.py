@@ -2,7 +2,6 @@
 
 import asyncio
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol, cast
 
 from fastapi import Request
@@ -10,6 +9,7 @@ from fastapi import Request
 from northwind_agent.agent.model_client import ModelClient, create_model_client
 from northwind_agent.core.config import Settings
 from northwind_agent.core.models import ServiceStatus
+from northwind_agent.core.paths import asset_path
 from northwind_agent.data.postgres import PostgresClient, create_postgres_pool
 from northwind_agent.data.catalog import inspect_catalog
 from northwind_agent.data.schema_registry import SchemaRegistry, load_schema_registry
@@ -21,9 +21,6 @@ from northwind_agent.observability.audit import (
     create_audit_repository,
 )
 from northwind_agent.ontology.compiler import load_mapping_bundle
-
-ROOT = Path(__file__).resolve().parents[3]
-
 
 class HealthDependency(Protocol):
     async def ping(self) -> ServiceStatus: ...
@@ -75,7 +72,7 @@ class DependencyContainer:
                     catalog = await inspect_catalog(connection)
                 self._schema_registry = load_schema_registry(
                     catalog,
-                    load_mapping_bundle(ROOT / "mappings"),
+                    load_mapping_bundle(asset_path("mappings")),
                 )
         return self._schema_registry
 
@@ -102,6 +99,7 @@ def build_dependencies(settings: Settings) -> DependencyContainer:
             api_key=settings.model_api_key.get_secret_value(),
             model_name=settings.model_name,
             timeout_seconds=settings.model_timeout_seconds,
+            llm_planner_enabled=settings.llm_planner_enabled,
         ),
         langfuse=create_langfuse_client(
             host=settings.langfuse_host,

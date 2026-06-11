@@ -114,6 +114,7 @@ async def execute_plan(
                     category_field="customer",
                     value_field="order_count_change",
                     value_title="Change in order count",
+                    mark=plan.chart_mark,
                 )
             elif plan.diagnostic_type == PRODUCT_RESTOCK_RISK:
                 request = ChartRequest(
@@ -121,6 +122,7 @@ async def execute_plan(
                     category_field="product",
                     value_field="stock_shortfall",
                     value_title="Stock shortfall",
+                    mark=plan.chart_mark,
                 )
             else:
                 if plan.semantic_query is None:
@@ -136,6 +138,7 @@ async def execute_plan(
                     value_title=execution.analysis.columns[-1].name.replace(
                         "_", " "
                     ).title(),
+                    mark=plan.chart_mark,
                 )
             execution.chart = generate_chart(execution.analysis, request)
         elif step.action is PlanAction.COMPOSE_RESPONSE:

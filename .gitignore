@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+deploy/cloud-run.env.yaml
 *.local
 PLAN.md
 

@@ -213,6 +213,12 @@ export function TraceViewer({ onClose }: { onClose: () => void }) {
                   <pre className="code-block">{JSON.stringify(selected.plan, null, 2)}</pre>
                 </details>
               )}
+              {selected.technical_flow && (
+                <details className="trace-raw">
+                  <summary><Activity size={15} /> Technical flow</summary>
+                  <pre className="code-block">{JSON.stringify(selected.technical_flow, null, 2)}</pre>
+                </details>
+              )}
             </>
           )}
         </main>

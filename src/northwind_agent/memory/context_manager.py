@@ -2,11 +2,11 @@
 
 from datetime import date
 import json
-from pathlib import Path
 import re
 
 from northwind_agent.agent.model_client import ModelClient, StructuredCompletionError
 from northwind_agent.agent.models import AgentContext
+from northwind_agent.core.paths import asset_path
 from northwind_agent.data.schema_registry import SchemaRegistry
 from northwind_agent.memory.models import (
     FollowUpExtraction,
@@ -24,7 +24,6 @@ from northwind_agent.semantic.query import (
     TimeRange,
 )
 
-ROOT = Path(__file__).resolve().parents[3]
 CUSTOMER_COUNTRY_IRI = "https://example.com/northwind/CustomerCountry"
 COUNTRY_FILTER_PATTERN = re.compile(
     r"\b(?:in|from)\s+([A-Z][A-Za-z .'-]{1,40}?)(?:[?.!,]|$)"
@@ -59,8 +58,13 @@ NO_CHART_PATTERN = re.compile(
     re.IGNORECASE,
 )
 CHART_PATTERN = re.compile(
-    r"\b(show|include|add|with|use)\s+(?:a\s+)?charts?\b|"
+    r"\b(show|include|add|with|use|plot)\s+(?:a\s+)?"
+    r"(?:(?:line|bar)\s+)?charts?\b|"
     r"\bcharts?\s+first\b",
+    re.IGNORECASE,
+)
+CHART_TYPE_PATTERN = re.compile(
+    r"\b(?P<mark>line|bar)\s+charts?\b",
     re.IGNORECASE,
 )
 STANDALONE_REQUEST_PATTERN = re.compile(
@@ -88,6 +92,13 @@ def chart_preference(message: str) -> bool | None:
     return None
 
 
+def chart_mark_preference(message: str) -> str | None:
+    """Return an explicitly requested chart mark, if present."""
+
+    match = CHART_TYPE_PATTERN.search(message)
+    return match.group("mark").casefold() if match is not None else None
+
+
 def requires_active_query(message: str) -> bool:
     """Return whether a message clearly refers to prior session state."""
 
@@ -96,7 +107,10 @@ def requires_active_query(message: str) -> bool:
         or NEXT_YEARS_PATTERN.search(message)
         or PREVIOUS_YEARS_PATTERN.search(message)
         or (
-            chart_preference(message) is not None
+            (
+                chart_preference(message) is not None
+                or chart_mark_preference(message) is not None
+            )
             and len(message.split()) <= 5
         )
     )
@@ -131,12 +145,17 @@ def deterministic_follow_up_extraction(
     previous_years_match = PREVIOUS_YEARS_PATTERN.search(message)
     member_match = DIMENSION_MEMBER_PATTERN.search(message)
     explicit_chart = chart_preference(message)
+    explicit_chart_mark = chart_mark_preference(message)
     has_cue = bool(FOLLOW_UP_CUE_PATTERN.search(message))
     has_relative_period = (
         next_years_match is not None or previous_years_match is not None
     )
     short_presentation_command = (
-        explicit_chart is not None and len(message.split()) <= 5
+        (
+            explicit_chart is not None
+            or explicit_chart_mark is not None
+        )
+        and len(message.split()) <= 5
     )
     if not has_cue and not has_relative_period and not short_presentation_command:
         return None
@@ -148,6 +167,7 @@ def deterministic_follow_up_extraction(
         and previous_years_match is None
         and member_match is None
         and explicit_chart is None
+        and explicit_chart_mark is None
     ):
         return None
 
@@ -224,6 +244,13 @@ def deterministic_follow_up_extraction(
                 enabled=True,
             )
         )
+    if explicit_chart_mark is not None:
+        operations.append(
+            FollowUpOperation(
+                operation=FollowUpOperationType.SET_CHART_TYPE,
+                chart_mark=explicit_chart_mark,
+            )
+        )
     return FollowUpExtraction(is_follow_up=True, operations=operations)
 
 
@@ -248,6 +275,8 @@ def apply_follow_up_operations(
     disclosures: list[str] = []
     stored_chart = session.presentation.get("chart_requested", True)
     chart_requested = bool(stored_chart)
+    stored_mark = session.presentation.get("chart_mark", "bar")
+    chart_mark = str(stored_mark) if stored_mark in {"bar", "line"} else "bar"
     grouping_changed = any(
         operation.operation is FollowUpOperationType.SET_GROUPING
         for operation in extraction.operations
@@ -351,6 +380,13 @@ def apply_follow_up_operations(
                 if operation.enabled
                 else "Applied the session-scoped table-only presentation."
             )
+        elif operation.operation is FollowUpOperationType.SET_CHART_TYPE:
+            assert operation.chart_mark is not None
+            chart_mark = operation.chart_mark
+            chart_requested = True
+            disclosures.append(
+                f"Applied a session-scoped {chart_mark} chart presentation."
+            )
         elif operation.operation is FollowUpOperationType.SET_LIMIT:
             assert operation.limit is not None
             query.limit = operation.limit
@@ -400,7 +436,11 @@ def apply_follow_up_operations(
     return FollowUpResolution(
         semantic_query=query,
         chart_requested=chart_requested,
-        presentation={"chart_requested": chart_requested},
+        chart_mark=chart_mark,
+        presentation={
+            "chart_requested": chart_requested,
+            "chart_mark": chart_mark,
+        },
         disclosures=disclosures,
     )
 
@@ -424,8 +464,10 @@ async def resolve_follow_up_hybrid(
     if extraction is None:
         if looks_like_standalone_request(message):
             return None
-        prompt = (
-            ROOT / "config/prompts/follow_up_operations.md"
+        prompt = asset_path(
+            "config",
+            "prompts",
+            "follow_up_operations.md",
         ).read_text(encoding="utf-8")
         payload = {
             "message": message,
@@ -504,3 +546,18 @@ def effective_chart_requested(context: AgentContext) -> bool:
         if isinstance(stored, bool):
             return stored
     return context.intent.chart_requested
+
+
+def effective_chart_mark(context: AgentContext) -> str:
+    """Apply explicit and session chart-type preferences to a plan."""
+
+    if context.follow_up is not None:
+        return context.follow_up.chart_mark
+    explicit = chart_mark_preference(context.request_message)
+    if explicit is not None:
+        return explicit
+    if context.session is not None:
+        stored = context.session.presentation.get("chart_mark")
+        if stored in {"bar", "line"}:
+            return str(stored)
+    return "bar"

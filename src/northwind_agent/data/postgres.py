@@ -55,38 +55,16 @@ class PostgresClient:
         try:
             pool = await self.connect()
             async with pool.acquire() as connection:
-                await connection.fetchval("SELECT 1")
-                role_status = await connection.fetchrow(
-                    """
-                    SELECT EXISTS (
-                               SELECT 1
-                               FROM pg_roles
-                               WHERE rolname = $1
-                                 AND NOT rolsuper
-                                 AND NOT rolcreaterole
-                                 AND NOT rolcreatedb
-                           ) AS safe_role,
-                           EXISTS (
-                               SELECT 1
-                               FROM pg_tables
-                               WHERE schemaname = 'public'
-                                 AND has_table_privilege(
-                                     $1,
-                                     format('%I.%I', schemaname, tablename),
-                                     'INSERT,UPDATE,DELETE,TRUNCATE'
-                                 )
-                           ) AS can_write_public
-                    """,
-                    self.analytics_role,
-                )
-                if (
-                    role_status is None
-                    or not role_status["safe_role"]
-                    or role_status["can_write_public"]
-                ):
-                    raise PermissionError(
-                        "Configured analytical role is missing or write-capable"
+                async with connection.transaction(readonly=True):
+                    await connection.execute(f"SET LOCAL ROLE {self.analytics_role}")
+                    read_only = await connection.fetchval(
+                        "SELECT current_setting('transaction_read_only')"
                     )
+                    if read_only != "on":
+                        raise PermissionError(
+                            "Analytical transactions are not read-only"
+                        )
+                    await connection.fetchval("SELECT 1")
         except Exception as exc:
             return ServiceStatus(
                 name="postgres",

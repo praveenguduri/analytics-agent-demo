@@ -9,6 +9,10 @@ import asyncpg
 from northwind_agent.agent.context import build_context
 from northwind_agent.agent.executor import execute_plan
 from northwind_agent.agent.model_client import ModelClient
+from northwind_agent.agent.llm_planner import (
+    PlannerClarification,
+    create_plan_with_fallback,
+)
 from northwind_agent.agent.models import (
     AgentContext,
     AgentExecution,
@@ -20,8 +24,8 @@ from northwind_agent.agent.models import (
     PlanAction,
     PlanStep,
 )
-from northwind_agent.agent.planner import PlanningError, create_plan
-from northwind_agent.agent.response import compose_response
+from northwind_agent.agent.planner import PlanningError
+from northwind_agent.agent.response import build_technical_flow, compose_response
 from northwind_agent.core.errors import AgentRequestError
 from northwind_agent.data.postgres import PostgresClient
 from northwind_agent.data.schema_registry import SchemaRegistry
@@ -74,22 +78,52 @@ async def run_agent(
         request_message=request.message,
     )
     plan = None
+    memory_saved = False
     try:
         with trace:
-            with trace.span("guardrail.input"):
+            with trace.span(
+                "guardrail.input",
+                input={"message": request.message},
+                as_type="guardrail",
+            ):
                 input_decision = check_input(request.message)
+                trace.update_span(output=input_decision.model_dump(mode="json"))
             if input_decision.blocked:
                 context = _blocked_context(request, input_decision)
                 decisions = [input_decision]
             else:
-                with trace.span("agent.session.load"):
+                with trace.span(
+                    "agent.session.load",
+                    input={"session_id": request.session_id},
+                ):
                     session = (
                         await session_store.get(request.session_id)
                         if session_store is not None
                         and request.session_id is not None
                         else None
                     )
-                with trace.span("agent.follow_up.extract"):
+                    trace.update_span(
+                        output={
+                            "found": session is not None,
+                            "session": (
+                                session.model_dump(mode="json")
+                                if session is not None
+                                else None
+                            ),
+                        }
+                    )
+                with trace.span(
+                    "agent.follow_up.extract",
+                    input={
+                        "message": request.message,
+                        "session": (
+                            session.model_dump(mode="json")
+                            if session is not None
+                            else None
+                        ),
+                    },
+                    as_type="chain",
+                ):
                     graph_repository = create_graph_repository(graph)
                     follow_up = await resolve_follow_up_hybrid(
                         request.message,
@@ -97,7 +131,26 @@ async def run_agent(
                         model,
                         schema_registry,
                     )
-                with trace.span("agent.context"):
+                    trace.update_span(
+                        output=(
+                            follow_up.model_dump(mode="json")
+                            if follow_up is not None
+                            else {"is_follow_up": False}
+                        )
+                    )
+                with trace.span(
+                    "agent.context",
+                    input={
+                        "message": request.message,
+                        "session_loaded": session is not None,
+                        "follow_up": (
+                            follow_up.model_dump(mode="json")
+                            if follow_up is not None
+                            else None
+                        ),
+                    },
+                    as_type="chain",
+                ):
                     if follow_up is not None:
                         semantic_iris = list(
                             dict.fromkeys(
@@ -126,6 +179,7 @@ async def run_agent(
                                     follow_up.chart_requested
                                 ),
                             ),
+                            intent_source="session follow-up extraction",
                             objects={
                                 iri: object_
                                 for iri, object_ in zip(
@@ -145,8 +199,24 @@ async def run_agent(
                             graph_repository,
                             session=session,
                         )
-                with trace.span("guardrail.retrieval"):
+                    trace.update_span(
+                        output=context.model_dump(mode="json")
+                    )
+                with trace.span(
+                    "guardrail.retrieval",
+                    input={
+                        "resolutions": {
+                            phrase: resolution.model_dump(mode="json")
+                            for phrase, resolution in context.resolutions.items()
+                        },
+                        "objects": context.objects,
+                    },
+                    as_type="retriever",
+                ):
                     retrieval_decision = check_retrieved_content(context.objects)
+                    trace.update_span(
+                        output=retrieval_decision.model_dump(mode="json")
+                    )
                 decisions = [input_decision, retrieval_decision]
                 if retrieval_decision.blocked:
                     context.intent = IntentExtraction(
@@ -155,23 +225,79 @@ async def run_agent(
                         refusal_reason=retrieval_decision.reason,
                         chart_requested=False,
                     )
-            with trace.span("agent.plan"):
-                plan = create_plan(context, schema_registry)
-            with trace.span("agent.execution_hints"):
+            with trace.span(
+                "agent.plan",
+                input={
+                    "intent": context.intent.model_dump(mode="json"),
+                    "intent_source": context.intent_source,
+                    "resolutions": {
+                        phrase: resolution.model_dump(mode="json")
+                        for phrase, resolution in context.resolutions.items()
+                    },
+                    "follow_up": (
+                        context.follow_up.model_dump(mode="json")
+                        if context.follow_up is not None
+                        else None
+                    ),
+                },
+                as_type="chain",
+            ):
+                plan = await create_plan_with_fallback(
+                    context,
+                    schema_registry,
+                    model,
+                )
+                trace.update_span(output=plan.model_dump(mode="json"))
+            with trace.span(
+                "agent.execution_hints",
+                input={
+                    "semantic_query": (
+                        plan.semantic_query.model_dump(mode="json")
+                        if plan.semantic_query is not None
+                        else None
+                    ),
+                    "diagnostic_type": plan.diagnostic_type,
+                },
+                as_type="retriever",
+            ):
                 await _attach_execution_hints(
                     plan,
                     schema_registry,
                     create_graph_repository(graph),
                 )
-            with trace.span("guardrail.plan"):
+                trace.update_span(
+                    output={
+                        "execution_hints": plan.execution_hints,
+                        "execution_timeout_ms": plan.execution_timeout_ms,
+                    }
+                )
+            with trace.span(
+                "guardrail.plan",
+                input=plan.model_dump(mode="json"),
+                as_type="guardrail",
+            ):
                 planning_decision = check_plan(plan)
                 decisions.append(planning_decision)
                 plan.policy_decisions = decisions
+                trace.update_span(
+                    output=planning_decision.model_dump(mode="json")
+                )
             if planning_decision.blocked:
                 raise ValueError(planning_decision.reason)
             with trace.span(
                 "agent.execute",
+                input={
+                    "actions": [step.action.value for step in plan.steps],
+                    "semantic_query": (
+                        plan.semantic_query.model_dump(mode="json")
+                        if plan.semantic_query is not None
+                        else None
+                    ),
+                    "diagnostic_type": plan.diagnostic_type,
+                    "knowledge_iri": plan.knowledge_iri,
+                },
                 metadata={"actions": [step.action.value for step in plan.steps]},
+                as_type="tool",
             ):
                 if all(step.action is PlanAction.REFUSE for step in plan.steps):
                     execution = AgentExecution()
@@ -184,10 +310,62 @@ async def run_agent(
                             schema_registry,
                             database_role=postgres.analytics_role,
                         )
-            with trace.span("agent.response"):
+                trace.update_span(
+                    output={
+                        "analysis": (
+                            {
+                                "compiled_query": (
+                                    execution.analysis.compiled_query.model_dump(
+                                        mode="json"
+                                    )
+                                ),
+                                "columns": [
+                                    column.model_dump(mode="json")
+                                    for column in execution.analysis.columns
+                                ],
+                                "row_count": execution.analysis.row_count,
+                                "elapsed_ms": execution.analysis.elapsed_ms,
+                                "row_sample": execution.analysis.rows[:20],
+                            }
+                            if execution.analysis is not None
+                            else None
+                        ),
+                        "knowledge": execution.knowledge,
+                        "chart_generated": execution.chart is not None,
+                    }
+                )
+            with trace.span(
+                "agent.response",
+                input={
+                    "plan": plan.model_dump(mode="json"),
+                    "tool_evidence": {
+                        "row_count": (
+                            execution.analysis.row_count
+                            if execution.analysis is not None
+                            else None
+                        ),
+                        "knowledge": execution.knowledge,
+                    },
+                },
+                as_type="chain",
+            ):
                 response = compose_response(plan, context, execution)
                 response.trace_id = trace.trace_id
-            with trace.span("guardrail.output"):
+                trace.update_span(
+                    output=response.model_dump(
+                        mode="json",
+                        exclude={"technical_flow"},
+                    )
+                )
+            with trace.span(
+                "guardrail.output",
+                input={
+                    "answer": response.answer,
+                    "row_count": len(response.rows),
+                    "has_sql": response.sql is not None,
+                },
+                as_type="guardrail",
+            ):
                 output_decision = check_output(response, execution)
                 plan.policy_decisions.append(output_decision)
                 response.plan = plan
@@ -198,6 +376,9 @@ async def run_agent(
                         plan,
                         output_decision,
                     )
+                trace.update_span(
+                    output=output_decision.model_dump(mode="json")
+                )
             if (
                 session_store is not None
                 and request.session_id is not None
@@ -206,7 +387,21 @@ async def run_agent(
                     or plan.diagnostic_type is not None
                 )
             ):
-                with trace.span("agent.session.save"):
+                with trace.span(
+                    "agent.session.save",
+                    input={
+                        "session_id": request.session_id,
+                        "semantic_query": (
+                            plan.semantic_query.model_dump(mode="json")
+                            if plan.semantic_query is not None
+                            else None
+                        ),
+                        "diagnostic_type": plan.diagnostic_type,
+                        "presentation": {
+                            "chart_requested": plan.chart_requested
+                        },
+                    },
+                ):
                     await session_store.save(
                         request.session_id,
                         SessionUpdate(
@@ -214,10 +409,19 @@ async def run_agent(
                             last_diagnostic_type=plan.diagnostic_type,
                             last_objective=plan.objective,
                             presentation={
-                                "chart_requested": plan.chart_requested
+                                "chart_requested": plan.chart_requested,
+                                "chart_mark": plan.chart_mark,
                             },
                         ),
                     )
+                    memory_saved = True
+                    trace.update_span(output={"saved": True})
+            response.technical_flow = build_technical_flow(
+                context,
+                plan,
+                execution,
+                memory_saved=memory_saved,
+            )
             trace.complete(
                 {
                     "intent": response.intent.value,
@@ -233,6 +437,7 @@ async def run_agent(
                 status=AuditStatus.SUCCEEDED,
                 intent=response.intent.value,
                 plan=plan.model_dump(mode="json"),
+                technical_flow=response.technical_flow.model_dump(mode="json"),
                 sql_statement=response.sql,
                 row_count=len(response.rows),
                 duration_ms=(perf_counter() - started) * 1000,
@@ -316,6 +521,14 @@ def _request_error(exc: Exception, trace_id: str) -> AgentRequestError:
         return AgentRequestError(
             code="unsupported_or_ambiguous_request",
             message=redact_text(str(exc), max_length=300),
+            trace_id=trace_id,
+            status_code=422,
+            cause=exc,
+        )
+    if isinstance(exc, PlannerClarification):
+        return AgentRequestError(
+            code="clarification_required",
+            message=redact_text(str(exc), max_length=500),
             trace_id=trace_id,
             status_code=422,
             cause=exc,

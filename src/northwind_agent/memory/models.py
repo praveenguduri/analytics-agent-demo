@@ -29,6 +29,7 @@ class SessionUpdate(BaseModel):
 class FollowUpResolution(BaseModel):
     semantic_query: SemanticQuery
     chart_requested: bool
+    chart_mark: str = "bar"
     presentation: dict[str, object] = Field(default_factory=dict)
     disclosures: list[str] = Field(default_factory=list)
 
@@ -44,6 +45,7 @@ class FollowUpOperationType(StrEnum):
     SET_PERIOD = "set_period"
     SHIFT_PERIOD = "shift_period"
     SET_CHART = "set_chart"
+    SET_CHART_TYPE = "set_chart_type"
     SET_LIMIT = "set_limit"
     SET_METRIC = "set_metric"
     SET_GROUPING = "set_grouping"
@@ -62,6 +64,7 @@ class FollowUpOperation(BaseModel):
     direction: PeriodDirection | None = None
     years: int | None = Field(default=None, ge=1, le=20)
     enabled: bool | None = None
+    chart_mark: str | None = None
     limit: int | None = Field(default=None, ge=1, le=200)
 
     @model_validator(mode="after")
@@ -72,6 +75,7 @@ class FollowUpOperation(BaseModel):
             FollowUpOperationType.SET_PERIOD: ("start_year", "end_year"),
             FollowUpOperationType.SHIFT_PERIOD: ("direction", "years"),
             FollowUpOperationType.SET_CHART: ("enabled",),
+            FollowUpOperationType.SET_CHART_TYPE: ("chart_mark",),
             FollowUpOperationType.SET_LIMIT: ("limit",),
             FollowUpOperationType.SET_METRIC: ("metric_iri",),
             FollowUpOperationType.SET_GROUPING: ("dimension_iris",),
@@ -90,6 +94,11 @@ class FollowUpOperation(BaseModel):
             and not self.dimension_iris
         ):
             raise ValueError("set_grouping requires at least one dimension")
+        if (
+            self.operation is FollowUpOperationType.SET_CHART_TYPE
+            and self.chart_mark not in {"bar", "line"}
+        ):
+            raise ValueError("set_chart_type requires bar or line")
         return self
 
 
@@ -119,6 +128,12 @@ class ChartChange(StrEnum):
     DISABLE = "disable"
 
 
+class ChartTypeChange(StrEnum):
+    UNCHANGED = "unchanged"
+    BAR = "bar"
+    LINE = "line"
+
+
 class PeriodShiftDirection(StrEnum):
     NONE = "none"
     NEXT = "next"
@@ -137,6 +152,7 @@ class FollowUpExtractionProposal(BaseModel):
     period_shift_direction: PeriodShiftDirection
     period_shift_years: int = Field(ge=0, le=20)
     chart_change: ChartChange
+    chart_type_change: ChartTypeChange = ChartTypeChange.UNCHANGED
     result_limit: int = Field(ge=0, le=200)
     metric_iri: str
     grouping_dimension_iris: list[str] = Field(max_length=3)
@@ -195,6 +211,13 @@ class FollowUpExtractionProposal(BaseModel):
                 FollowUpOperation(
                     operation=FollowUpOperationType.SET_CHART,
                     enabled=self.chart_change is ChartChange.ENABLE,
+                )
+            )
+        if self.chart_type_change is not ChartTypeChange.UNCHANGED:
+            operations.append(
+                FollowUpOperation(
+                    operation=FollowUpOperationType.SET_CHART_TYPE,
+                    chart_mark=self.chart_type_change.value,
                 )
             )
         if self.result_limit:

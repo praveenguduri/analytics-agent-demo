@@ -227,7 +227,10 @@ async def test_direct_ambiguous_and_diagnostic_priority_journeys() -> None:
     assert table_only.chart is None
     assert table_only.plan.chart_requested is False
     assert stored_session is not None
-    assert stored_session.presentation == {"chart_requested": False}
+    assert stored_session.presentation == {
+        "chart_requested": False,
+        "chart_mark": "bar",
+    }
     assert destructive.intent.value == "unsafe"
     assert destructive.sql is None
     assert destructive.plan.policy_decisions[0].policy_id == (
