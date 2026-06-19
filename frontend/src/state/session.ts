@@ -4,6 +4,8 @@ export interface ConversationTurn {
   id: string;
   question: string;
   response?: AgentResponse;
+  clarification?: string;
+  traceId?: string | null;
   error?: string;
   startedAt: number;
   durationMs?: number;

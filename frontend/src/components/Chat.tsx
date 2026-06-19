@@ -1,4 +1,10 @@
-import { ArrowUp, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import {
+  ArrowUp,
+  CircleHelp,
+  LoaderCircle,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { FormEvent, useState } from "react";
 
 import type { ConversationTurn } from "../state/session";
@@ -78,6 +84,16 @@ export function Chat({
               <p>{turn.question}</p>
             </div>
             {turn.response && <Answer response={turn.response} durationMs={turn.durationMs} />}
+            {turn.clarification && (
+              <div className="turn-clarification">
+                <CircleHelp size={18} />
+                <div>
+                  <strong>I need one detail</strong>
+                  <p>{turn.clarification}</p>
+                  {turn.traceId && <small>Trace: {turn.traceId}</small>}
+                </div>
+              </div>
+            )}
             {turn.error && (
               <div className="turn-error">
                 <strong>Analysis could not complete</strong>

@@ -47,6 +47,7 @@ from northwind_agent.observability.langfuse import LangfuseClient
 from northwind_agent.observability.models import AuditRecord, AuditStatus
 from northwind_agent.observability.redaction import redact_text
 from northwind_agent.observability.tracing import create_trace
+from northwind_agent.semantic.query import SemanticFilter
 from northwind_agent.sql.compiler import compile_dimension_values, compile_sql
 from northwind_agent.sql.diagnostics import (
     DECLINING_ENGAGEMENT,
@@ -54,6 +55,9 @@ from northwind_agent.sql.diagnostics import (
     compile_declining_engagement,
     compile_product_restock_risk,
 )
+from northwind_agent.sql.executor import execute_sql
+from northwind_agent.sql.models import SqlPolicy
+from northwind_agent.sql.validator import validate_sql
 
 LOGGER = logging.getLogger(__name__)
 
@@ -247,6 +251,19 @@ async def run_agent(
                     schema_registry,
                     model,
                 )
+                if (
+                    plan.semantic_query is not None
+                    and not plan.semantic_query.filters
+                    and plan.semantic_query.dimension_iris
+                ):
+                    async with postgres.acquire() as connection:
+                        await _apply_dimension_member_filters(
+                            plan,
+                            request.message,
+                            schema_registry,
+                            connection,
+                            database_role=postgres.analytics_role,
+                        )
                 trace.update_span(output=plan.model_dump(mode="json"))
             with trace.span(
                 "agent.execution_hints",
@@ -510,6 +527,89 @@ async def _save_audit(
         await repository.save(record)
     except Exception:
         LOGGER.exception("Failed to persist audit trace %s", record.trace_id)
+
+
+async def _apply_dimension_member_filters(
+    plan: AgentPlan,
+    request_message: str,
+    registry: SchemaRegistry,
+    connection: asyncpg.Connection,
+    *,
+    database_role: str | None = None,
+) -> None:
+    """Recover explicit named member filters missed by fallback planning."""
+
+    query = plan.semantic_query
+    if query is None or query.filters or not query.dimension_iris:
+        return
+    values_by_dimension: dict[str, list[str]] = {}
+    for dimension_iri in query.dimension_iris:
+        compiled = compile_dimension_values(
+            dimension_iri,
+            registry,
+            limit=200,
+        )
+        validate_sql(
+            compiled.statement,
+            SqlPolicy(
+                allowed_tables=registry.catalog.table_names(),
+                restricted_columns=registry.restricted_fields,
+            ),
+        )
+        result = await execute_sql(
+            connection,
+            compiled,
+            timeout_ms=plan.execution_timeout_ms,
+            database_role=database_role,
+        )
+        dimension = registry.dimensions[dimension_iri]
+        values_by_dimension[dimension_iri] = [
+            str(row[dimension.grain])
+            for row in result.rows
+            if row.get(dimension.grain) is not None
+        ]
+    _apply_dimension_member_filters_from_values(
+        plan,
+        request_message,
+        registry,
+        values_by_dimension,
+    )
+
+
+def _apply_dimension_member_filters_from_values(
+    plan: AgentPlan,
+    request_message: str,
+    registry: SchemaRegistry,
+    values_by_dimension: dict[str, list[str]],
+) -> None:
+    """Apply exact request-text matches for governed dimension member values."""
+
+    query = plan.semantic_query
+    if query is None or query.filters:
+        return
+    message = request_message.casefold()
+    matched_filters: list[SemanticFilter] = []
+    for dimension_iri in query.dimension_iris:
+        matches = [
+            value
+            for value in values_by_dimension.get(dimension_iri, [])
+            if value.casefold() in message
+        ]
+        if len(matches) != 1:
+            continue
+        value = matches[0]
+        matched_filters.append(
+            SemanticFilter(
+                dimension_iri=dimension_iri,
+                value=value,
+            )
+        )
+        dimension_name = registry.dimensions[dimension_iri].grain.replace("_", " ")
+        plan.disclosures.append(
+            f"Applied explicit {dimension_name} filter from the request: {value}."
+        )
+    if matched_filters:
+        query.filters.extend(matched_filters)
 
 
 def _request_error(exc: Exception, trace_id: str) -> AgentRequestError:

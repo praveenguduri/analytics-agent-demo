@@ -2,11 +2,16 @@
 
 from northwind_agent.agent.models import (
     AgentContext,
+    AgentPlan,
     IntentExtraction,
     IntentType,
     PlanAction,
+    PlanStep,
 )
 from northwind_agent.agent.context import fallback_intent
+from northwind_agent.agent.orchestrator import (
+    _apply_dimension_member_filters_from_values,
+)
 from northwind_agent.agent.planner import create_plan
 from northwind_agent.agent.response import _meaning, build_technical_flow
 from northwind_agent.agent.models import AgentExecution
@@ -18,6 +23,7 @@ from northwind_agent.semantic.models import (
     SemanticCandidate,
     SemanticResolution,
 )
+from northwind_agent.semantic.query import build_semantic_query
 from tests.unit.test_sql import build_registry
 
 NET_REVENUE = "https://example.com/northwind/NetRevenue"
@@ -37,6 +43,7 @@ PRODUCT_CATEGORY_COUNT = (
 PRODUCT_COUNT = "https://example.com/northwind/ProductCount"
 UNITS_ON_ORDER = "https://example.com/northwind/UnitsOnOrder"
 UNITS_IN_STOCK = "https://example.com/northwind/UnitsInStock"
+UNITS_SOLD = "https://example.com/northwind/UnitsSold"
 
 
 def resolution(
@@ -195,6 +202,67 @@ def test_plan_counts_products_with_no_units_on_order() -> None:
     assert plan.semantic_query.filters[0].value == 0
     assert plan.chart_requested is False
     assert "equals zero" in plan.disclosures[0]
+
+
+def test_dimension_member_filter_repair_adds_named_product() -> None:
+    registry = build_registry()
+    plan = AgentPlan(
+        objective="Units sold for Aniseed Syrup",
+        intent=IntentType.ANALYSIS,
+        steps=[PlanStep(id="s1", action=PlanAction.EXECUTE_QUERY)],
+        semantic_query=build_semantic_query(
+            UNITS_SOLD,
+            [PRODUCT],
+        ),
+    )
+
+    _apply_dimension_member_filters_from_values(
+        plan,
+        "can you show me how many unit count are there for Aniseed Syrup in 1997",
+        registry,
+        {
+            PRODUCT: [
+                "Chai",
+                "Aniseed Syrup",
+                "Gnocchi di nonna Alice",
+            ]
+        },
+    )
+
+    assert plan.semantic_query is not None
+    assert len(plan.semantic_query.filters) == 1
+    assert plan.semantic_query.filters[0].dimension_iri == PRODUCT
+    assert plan.semantic_query.filters[0].value == "Aniseed Syrup"
+    assert "Aniseed Syrup" in plan.disclosures[0]
+
+
+def test_dimension_member_filter_repair_skips_ambiguous_matches() -> None:
+    registry = build_registry()
+    plan = AgentPlan(
+        objective="Units sold for product",
+        intent=IntentType.ANALYSIS,
+        steps=[PlanStep(id="s1", action=PlanAction.EXECUTE_QUERY)],
+        semantic_query=build_semantic_query(
+            UNITS_SOLD,
+            [PRODUCT],
+        ),
+    )
+
+    _apply_dimension_member_filters_from_values(
+        plan,
+        "show units for Chai and Aniseed Syrup",
+        registry,
+        {
+            PRODUCT: [
+                "Chai",
+                "Aniseed Syrup",
+            ]
+        },
+    )
+
+    assert plan.semantic_query is not None
+    assert plan.semantic_query.filters == []
+    assert plan.disclosures == []
 
 
 def test_technical_flow_exposes_bounded_context_and_tool_handoff() -> None:

@@ -8,6 +8,14 @@ from fastapi.responses import JSONResponse
 from northwind_agent.agent.models import AgentRequest, AgentResponse
 from northwind_agent.agent.orchestrator import run_agent
 from northwind_agent.api.dependencies import DependencyContainer, get_dependencies
+from northwind_agent.api.semantic_runtime import (
+    OntologySummary,
+    RuntimeEntity,
+    RuntimeMetric,
+    list_entities,
+    list_metrics,
+    ontology_summary,
+)
 from northwind_agent.core.models import HealthResponse, ServiceState
 from northwind_agent.core.errors import (
     AgentRequestError,
@@ -17,6 +25,7 @@ from northwind_agent.core.errors import (
 from northwind_agent.guardrails.models import PolicyDecision, SafetyView
 from northwind_agent.observability.models import AuditRecord
 from northwind_agent.memory.models import SessionContext
+from northwind_agent.graph.repository import create_graph_repository
 
 
 def create_router() -> APIRouter:
@@ -145,5 +154,29 @@ def create_router() -> APIRouter:
             else []
         )
         return SafetyView(trace_id=trace_id, decisions=decisions)
+
+    @router.get("/semantic/metrics", response_model=list[RuntimeMetric])
+    async def semantic_metrics(
+        dependencies: DependencyContainer = Depends(get_dependencies),
+    ) -> list[RuntimeMetric]:
+        registry = await dependencies.schema_registry()
+        return await list_metrics(
+            registry,
+            create_graph_repository(dependencies.graph),
+        )
+
+    @router.get("/semantic/entities", response_model=list[RuntimeEntity])
+    async def semantic_entities(
+        dependencies: DependencyContainer = Depends(get_dependencies),
+    ) -> list[RuntimeEntity]:
+        registry = await dependencies.schema_registry()
+        return await list_entities(
+            registry,
+            create_graph_repository(dependencies.graph),
+        )
+
+    @router.get("/semantic/ontology", response_model=OntologySummary)
+    async def semantic_ontology() -> OntologySummary:
+        return ontology_summary()
 
     return router

@@ -110,6 +110,74 @@ export interface HealthResponse {
   services?: Array<{ name: string; state: string; detail?: string | null }>;
 }
 
+export interface RuntimeMetric {
+  iri: string;
+  name: string;
+  description?: string | null;
+  aliases: string[];
+  grain: string;
+  result_type: string;
+  expression_id: string;
+  default_time_field: string;
+  supports_dimensionless: boolean;
+  required_tables: string[];
+  required_columns: string[];
+  related_dimensions: string[];
+}
+
+export interface RuntimeEntity {
+  iri: string;
+  name: string;
+  description?: string | null;
+  node_type: string;
+  aliases: string[];
+  grain: string;
+  field: string;
+  required_tables: string[];
+  joins: string[];
+}
+
+export interface OntologyVocabularyTerm {
+  iri: string;
+  name: string;
+  node_type: string;
+  description?: string | null;
+  aliases: string[];
+  relationships: Record<string, string[]>;
+}
+
+export interface OntologyClass {
+  iri: string;
+  name: string;
+}
+
+export interface OntologyProperty {
+  iri: string;
+  name: string;
+}
+
+export interface OntologyRule {
+  iri: string;
+  name: string;
+  rule_type: string;
+  description?: string | null;
+}
+
+export interface OntologyShape {
+  name: string;
+  target_classes: string[];
+  constraints: string[];
+}
+
+export interface OntologySummary {
+  vocabulary: OntologyVocabularyTerm[];
+  classes: OntologyClass[];
+  properties: OntologyProperty[];
+  relationships: Record<string, string[]>;
+  reasoning_rules: OntologyRule[];
+  shapes: OntologyShape[];
+}
+
 export interface ApiError {
   detail?: string;
   error?: {

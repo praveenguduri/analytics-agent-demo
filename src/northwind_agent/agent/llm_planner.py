@@ -21,11 +21,20 @@ from northwind_agent.agent.planner import PlanningError, create_plan
 from northwind_agent.data.schema_registry import SchemaRegistry
 from northwind_agent.prompts import PLANNER_PROMPT
 from northwind_agent.semantic.query import (
+    SemanticFilter,
     SemanticSort,
     SortDirection,
     TimeRange,
     build_semantic_query,
 )
+
+
+class LLMFilterProposal(BaseModel):
+    """Governed dimension-member filter proposed by the fallback planner."""
+
+    dimension_iri: str
+    value: str | int | float | bool
+
 
 class LLMPlanProposal(BaseModel):
     """Non-executable semantic proposal returned by the model."""
@@ -33,6 +42,7 @@ class LLMPlanProposal(BaseModel):
     action: Literal["analysis", "enumeration", "clarify"]
     metric_iri: str | None
     dimension_iris: list[str] = Field(max_length=4)
+    filters: list[LLMFilterProposal] = Field(default_factory=list, max_length=6)
     year: int | None = Field(ge=1900, le=2100)
     chart_requested: bool
     chart_mark: Literal["bar", "line"]
@@ -126,10 +136,21 @@ def _validated_plan(
         raise PlanningError("LLM planner selected duplicate dimensions")
     if any(iri not in registry.dimensions for iri in proposal.dimension_iris):
         raise PlanningError("LLM planner selected an unknown dimension")
+    if any(
+        filter_.dimension_iri not in registry.dimensions
+        for filter_ in proposal.filters
+    ):
+        raise PlanningError("LLM planner selected an unknown filter dimension")
 
     metric = registry.metrics[proposal.metric_iri]
     if not proposal.dimension_iris and not metric.supports_dimensionless:
         raise PlanningError("LLM planner omitted a required dimension")
+    if proposal.year is not None and metric.default_time_field == "none":
+        raise PlannerClarification(
+            f"{proposal.metric_iri.rsplit('/', 1)[-1]} does not support "
+            "calendar-year filtering. Should I answer using the current "
+            "available value instead?"
+        )
 
     time_range = (
         TimeRange(
@@ -145,6 +166,13 @@ def _validated_plan(
         proposal.metric_iri,
         proposal.dimension_iris,
         time_range=time_range,
+        filters=[
+            SemanticFilter(
+                dimension_iri=filter_.dimension_iri,
+                value=filter_.value,
+            )
+            for filter_ in proposal.filters
+        ],
         sort=[
             SemanticSort(
                 field=metric_alias,

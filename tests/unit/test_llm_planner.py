@@ -15,8 +15,17 @@ from northwind_agent.agent.models import (
 )
 from northwind_agent.agent.planner import PlanningError
 from northwind_agent.semantic.query import SortDirection
-from tests.unit.test_agent import CATEGORY, NET_REVENUE, resolution
+from northwind_agent.sql.compiler import compile_sql
+from tests.unit.test_agent import (
+    CATEGORY,
+    NET_REVENUE,
+    PRODUCT,
+    UNITS_IN_STOCK,
+    resolution,
+)
 from tests.unit.test_sql import build_registry
+
+UNITS_SOLD = "https://example.com/northwind/UnitsSold"
 
 
 def test_planner_prompt_is_loaded_from_package_resources() -> None:
@@ -118,6 +127,54 @@ async def test_llm_fallback_builds_governed_plan() -> None:
 
 
 @pytest.mark.asyncio
+async def test_llm_fallback_builds_named_member_filter() -> None:
+    context = AgentContext(
+        request_message=(
+            "can you show me how many unit count are there for "
+            "Aniseed Syrup in 1997"
+        ),
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Units sold for Aniseed Syrup",
+        ),
+    )
+    model = FakePlannerModel(
+        proposal(
+            metric_iri=UNITS_SOLD,
+            dimension_iris=[PRODUCT],
+            filters=[
+                {
+                    "dimension_iri": PRODUCT,
+                    "value": "Aniseed Syrup",
+                }
+            ],
+            year=1997,
+            chart_mark="bar",
+            limit=200,
+            explanation="Units sold filtered to the named product.",
+        )
+    )
+    registry = build_registry()
+
+    plan = await create_plan_with_fallback(
+        context,
+        registry,
+        model,  # type: ignore[arg-type]
+    )
+
+    assert plan.semantic_query is not None
+    assert plan.semantic_query.metric_iri == UNITS_SOLD
+    assert plan.semantic_query.dimension_iris == [PRODUCT]
+    assert len(plan.semantic_query.filters) == 1
+    assert plan.semantic_query.filters[0].dimension_iri == PRODUCT
+    assert plan.semantic_query.filters[0].value == "Aniseed Syrup"
+
+    compiled = compile_sql(plan.semantic_query, registry)
+    assert "products.product_name = $3" in compiled.statement
+    assert compiled.parameters[-1] == "Aniseed Syrup"
+
+
+@pytest.mark.asyncio
 async def test_llm_fallback_rejects_unknown_metric() -> None:
     context = AgentContext(
         request_message="Compare category performance.",
@@ -131,6 +188,68 @@ async def test_llm_fallback_rejects_unknown_metric() -> None:
     )
 
     with pytest.raises(PlanningError, match="exactly one governed metric"):
+        await create_plan_with_fallback(
+            context,
+            build_registry(),
+            model,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.asyncio
+async def test_llm_fallback_rejects_unknown_filter_dimension() -> None:
+    context = AgentContext(
+        request_message="Show units sold for Aniseed Syrup.",
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Units sold for product",
+        ),
+    )
+    model = FakePlannerModel(
+        proposal(
+            metric_iri=UNITS_SOLD,
+            dimension_iris=[PRODUCT],
+            filters=[
+                {
+                    "dimension_iri": "https://example.com/northwind/FakeProduct",
+                    "value": "Aniseed Syrup",
+                }
+            ],
+        )
+    )
+
+    with pytest.raises(PlanningError, match="exactly one governed metric"):
+        await create_plan_with_fallback(
+            context,
+            build_registry(),
+            model,  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.asyncio
+async def test_llm_fallback_clarifies_timeless_metric_with_year() -> None:
+    context = AgentContext(
+        request_message="Show units in stock for Aniseed Syrup in 1997.",
+        intent=IntentExtraction(
+            intent=IntentType.ANALYSIS,
+            objective="Units in stock for product in year",
+        ),
+    )
+    model = FakePlannerModel(
+        proposal(
+            metric_iri=UNITS_IN_STOCK,
+            dimension_iris=[PRODUCT],
+            filters=[
+                {
+                    "dimension_iri": PRODUCT,
+                    "value": "Aniseed Syrup",
+                }
+            ],
+            year=1997,
+            explanation="Units in stock filtered to the named product.",
+        )
+    )
+
+    with pytest.raises(PlannerClarification, match="current available value"):
         await create_plan_with_fallback(
             context,
             build_registry(),

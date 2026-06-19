@@ -30,7 +30,7 @@ function policies(audit: AuditRecord): PolicyDecision[] {
   return audit.plan?.policy_decisions ?? [];
 }
 
-export function TraceViewer({ onClose }: { onClose: () => void }) {
+export function TraceViewer({ onClose }: { onClose?: () => void }) {
   const [traces, setTraces] = useState<AuditRecord[]>([]);
   const [selected, setSelected] = useState<AuditRecord>();
   const [query, setQuery] = useState("");
@@ -92,9 +92,11 @@ export function TraceViewer({ onClose }: { onClose: () => void }) {
     <section className="trace-viewer" aria-label="Trace viewer">
       <header className="trace-viewer-header">
         <div>
-          <button className="icon-button" type="button" onClick={onClose} title="Back to analysis">
-            <ArrowLeft size={18} />
-          </button>
+          {onClose && (
+            <button className="icon-button" type="button" onClick={onClose} title="Back to analysis">
+              <ArrowLeft size={18} />
+            </button>
+          )}
           <div><span className="section-kicker">Operations</span><h1>Trace viewer</h1></div>
         </div>
         <form className="trace-search" onSubmit={searchTrace}>
